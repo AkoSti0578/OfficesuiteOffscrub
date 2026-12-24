@@ -67,6 +67,7 @@
         "productId": "VisioProRetail"
       }
     ],
+    "onlyWhereOffice": false,
     "excludedApps": [
       "Groove",
       "Lync",

@@ -64,6 +64,7 @@ public static class SettingsGenerator
                 ["languageMode"] = Name(p.Install.LanguageMode),
                 ["languages"] = Array(p.Install.Languages.Select(l => l.ToLowerInvariant())),
                 ["whereInstalled"] = WhereInstalled(p.Install),
+                ["onlyWhereOffice"] = p.Install.OnlyWhereOffice,
                 ["excludedApps"] = Array(p.Install.ExcludedApps.Order(StringComparer.Ordinal)),
                 ["source"] = Name(p.Install.Source),
                 ["sourceVersion"] = facts.SourceVersion,

@@ -83,6 +83,9 @@ public sealed partial class InstallOptions : ObservableObject
     [ObservableProperty] public partial bool UpdatesEnabled { get; set; } = true;
     [ObservableProperty] public partial OfficeSource Source { get; set; } = OfficeSource.ShareThenCdn;
 
+    /// <summary>Skip machines that have no Office suite, Visio or Project at all.</summary>
+    [ObservableProperty] public partial bool OnlyWhereOffice { get; set; }
+
     /// <summary>
     /// Elements of an imported config.office.com file that this app has no control for (AppSettings, unknown
     /// properties). They are carried over unchanged so an import never silently loses a setting.

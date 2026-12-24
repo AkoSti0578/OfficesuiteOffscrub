@@ -68,14 +68,16 @@ function Copy-YSOutbox {
     $file = Join-Path (Join-Path $script:Context.Root 'outbox') ($env:COMPUTERNAME + '.json')
     if (-not (Test-Path -LiteralPath $file)) { return $true }
     $log = $script:Context.Settings.paths.log
-    try {
-        if (-not (Test-Path -LiteralPath $log)) { return $false }
-        Copy-Item -LiteralPath $file -Destination (Join-Path $log ($env:COMPUTERNAME + '.json')) -Force -ErrorAction Stop
-        Remove-Item -LiteralPath $file -Force
-        $true
+    if (-not (Test-Path -LiteralPath $log)) { return $false }
+    # A machine that was reinstalled with a new computer account may not replace the file of its predecessor. The second
+    # name is for that case; the dashboard uses the most recent of the two.
+    foreach ($name in ($env:COMPUTERNAME + '.json'), ($env:COMPUTERNAME + '.2.json')) {
+        try {
+            Copy-Item -LiteralPath $file -Destination (Join-Path $log $name) -Force -ErrorAction Stop
+            Remove-Item -LiteralPath $file -Force
+            return $true
+        }
+        catch { Write-YSLog "Status niet geschreven naar $($name): $($_.Exception.Message)" -Level warning }
     }
-    catch {
-        Write-YSLog "Status blijft lokaal staan: $($_.Exception.Message)" -Level warning
-        $false
-    }
+    $false
 }

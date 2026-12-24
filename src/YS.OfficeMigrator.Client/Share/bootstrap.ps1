@@ -77,6 +77,9 @@ try {
     # Emergency brake: no new starts.
     if ((Test-Path -LiteralPath (Join-Path $SharePath 'STOP')) -or (Test-Path -LiteralPath (Join-Path $SharePath 'STOP.txt'))) { return }
 
+    # Away from the network: quietly try again at the next policy refresh.
+    if (-not (Test-Path -LiteralPath (Join-Path $SharePath 'manifest.json')) -and -not (Test-Path -LiteralPath (Join-Path $SharePath 'bootstrap.ps1'))) { return }
+
     $package = Join-Path (Join-Path $Root 'packages') $ManifestHash.Substring(0, 16)
     if (-not (Test-Path -LiteralPath $package)) { $null = New-Item -ItemType Directory -Path $package -Force }
     $manifestFile = Join-Path $package 'manifest.json'

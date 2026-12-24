@@ -218,6 +218,15 @@ function Save-YSSourceFromCdn {
     if ($result.ExitCode -ne 0) { throw "Downloaden van het Office CDN is mislukt (code $($result.ExitCode))." }
 }
 
+function Test-YSSourceReachable {
+    # Away from the office or without internet, waiting helps and counting attempts does not.
+    foreach ($kind in @(Get-YSSourceOrder)) {
+        if ($kind -eq 'share') { if (Test-Path -LiteralPath $script:Context.Settings.paths.share) { return $true } }
+        elseif (Test-YSInternet) { return $true }
+    }
+    $false
+}
+
 function Invoke-YSStaging {
     <#
     .SYNOPSIS

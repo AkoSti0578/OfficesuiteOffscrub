@@ -160,6 +160,7 @@
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Text="Overig" Style="{StaticResource CardTitle}" Margin="0,0,0,8" />
+            <CheckBox IsChecked="{Binding Profile.Install.OnlyWhereOffice}" Margin="0,3" Content="Alleen op machines waar al Office staat" ui:Field.Hint="Uit: elke machine waarvoor de GPO geldt krijgt Microsoft 365, ook een zonder Office." />
             <CheckBox IsChecked="{Binding Profile.Install.UpdatesEnabled}" Margin="0,3" Content="Automatische updates" ui:Field.Hint="Uitzetten is alleen verstandig als een ander systeem Office bijwerkt." />
             <ui:Field Codes="install.updates" Margin="30,0,0,0" />
             <CheckBox IsChecked="{Binding Profile.Install.SharedComputerLicensing}" Margin="0,3" Content="Gedeelde activering (Shared Computer Activation)" ui:Field.Hint="Voor RDS, AVD en computers met veel wisselende gebruikers." />

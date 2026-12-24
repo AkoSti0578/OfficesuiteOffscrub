@@ -15,6 +15,9 @@ public sealed class StatusReader
 {
     private const long MaxFileSize = 4 * 1024 * 1024;
     private const string StartSuffix = ".start.json";
+
+    /// <summary>Written by a reinstalled machine that may not replace the file of its old computer account.</summary>
+    private const string SecondSuffix = ".2";
     private readonly ConcurrentDictionary<string, (DateTime Written, long Size, MachineStatus Status)> _cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Returns a warning when the account that wrote the file is not the computer it is about.</summary>
@@ -36,9 +39,14 @@ public sealed class StatusReader
         Parallel.ForEach(files.Where(f => !IsStart(f)), new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = 16 }, file =>
         {
             var computer = Path.GetFileNameWithoutExtension(file.Name);
+            if (computer.EndsWith(SecondSuffix, StringComparison.Ordinal))
+            {
+                computer = computer[..^SecondSuffix.Length];
+            }
+
             if (Load(file, computer, problems) is { } status)
             {
-                machines[computer] = status;
+                machines.AddOrUpdate(computer, status, (_, other) => other.UpdatedUtc >= status.UpdatedUtc ? other : status);
             }
         });
 

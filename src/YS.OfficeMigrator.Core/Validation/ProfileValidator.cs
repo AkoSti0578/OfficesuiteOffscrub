@@ -259,15 +259,15 @@ public static partial class ProfileValidator
         }
         else
         {
-            foreach (var (family, name) in ConflictingFamilies)
+            foreach (var (family, name, product) in ConflictingFamilies)
             {
                 if (families.Contains(family))
                 {
                     continue;
                 }
 
-                yield return Error($"combo.msi2016.{family}", step, $"{name} 2016 (MSI) kan niet naast Microsoft 365 blijven staan",
-                    $"{name} 2016 en Microsoft 365 Apps zijn allebei versie 16.0, maar gebruiken een andere installatietechniek. " +
+                yield return Error($"combo.msi2016.{family}", step, $"{product} (MSI) kan niet naast Microsoft 365 blijven staan",
+                    $"{product} en Microsoft 365 Apps zijn allebei versie 16.0, maar gebruiken een andere installatietechniek. " +
                     "Die combinatie wordt niet ondersteund en de installatie mislukt." +
                     (family is FamilyKeys.Visio or FamilyKeys.Project
                         ? $" Verwijder {name} en kies in stap 3 \"Alleen waar het al stond\" om de nieuwe versie terug te zetten."
@@ -318,15 +318,19 @@ public static partial class ProfileValidator
             yield return Warning("combo.bitness", step, "Behouden producten moeten dezelfde bitversie hebben",
                 $"U behoudt: {string.Join(", ", keptWithBitness.Select(f => f.Name))}. Staat zo'n product er in een andere " +
                 $"bitversie dan {p.Install.Architecture}-bit, dan slaat de client die machine over vóórdat er iets verwijderd " +
-                "wordt en meldt dat in het dashboard.");
+                "wordt en meldt dat in het dashboard." +
+                (keptWithBitness.Any(f => f.Key == FamilyKeys.AccessRuntime)
+                    ? " Access Runtime 2016 (MSI) kan nooit naast Microsoft 365 staan; ook die machines worden overgeslagen."
+                    : ""));
         }
     }
 
-    private static readonly (string Family, string Name)[] ConflictingFamilies =
+    private static readonly (string Family, string Name, string Product)[] ConflictingFamilies =
     [
-        (FamilyKeys.Visio, "Visio"),
-        (FamilyKeys.Project, "Project"),
-        (FamilyKeys.Lync, "Skype for Business"),
+        (FamilyKeys.Visio, "Visio", "Visio 2016"),
+        (FamilyKeys.Project, "Project", "Project 2016"),
+        (FamilyKeys.Lync, "Skype for Business", "Skype for Business 2016"),
+        (FamilyKeys.LanguagePack, "Taalpakketten", "Een taalpakket voor Office 2016"),
     ];
 
     private static IEnumerable<ValidationIssue> Install(MigrationProfile p)

@@ -57,7 +57,8 @@ function Test-YSInstallation {
         if (-not $product) { $problems += "$id is niet geïnstalleerd."; continue }
         if ($product.architecture -ne $InstallPlan.architecture) { $problems += "$id is $($product.architecture) in plaats van $($InstallPlan.architecture)." }
         $needed = if ($id -match '^(Visio|Project)') { @(Get-YSVisioProjectLanguage $InstallPlan.languages) } else { @($InstallPlan.languages) }
-        $missing = @($needed | Where-Object { @($product.languages) -notcontains $_ })
+        if (@($product.languages).Count -eq 0) { $warnings += "De talen van $id zijn niet te bepalen." }
+        $missing = @(Get-YSMissingLanguage -Product $product -Needed $needed)
         if ($missing.Count -gt 0) { $problems += "$id mist de taal $($missing -join ', ')." }
         # A policy can change the channel right after the installation. Installing again would not help.
         if ($product.channel -and $product.channel -ne $InstallPlan.channel) { $warnings += "$id gebruikt kanaal $($product.channel) in plaats van $($InstallPlan.channel). Staat er een GPO of Cloud Update op het updatekanaal?" }

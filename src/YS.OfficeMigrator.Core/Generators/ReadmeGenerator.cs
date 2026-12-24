@@ -113,6 +113,10 @@ public static class ReadmeGenerator
             Problem("Gebeurtenis 910 van YSOfficeMigratorStart", "De taak is gestopt voordat er iets gebeurde. In de tekst staat waarom. Meestal hoort het pakket op de share niet bij de GPO: importeer de GPO opnieuw.") +
             Problem("Scripts zijn niet toegestaan", "Een beleid voor uitvoering, AppLocker of App Control houdt het script tegen. Kies in de app bij Share en GPO een certificaat voor ondertekening en genereer het pakket opnieuw.") +
             Problem("Status Aandacht in het dashboard", "De machine is overgeslagen en er is niets veranderd. De reden staat erbij, bijvoorbeeld een product dat u wilt behouden maar dat niet naast Microsoft 365 kan bestaan.") +
+            Problem("Status Mislukt in het dashboard", "De machine is gestopt na te veel pogingen. Zolang er niets is verwijderd, heeft de gebruiker de oude Office gewoon nog. Los de oorzaak op die in het dashboard staat en laat de machine opnieuw beginnen, als administrator op die machine:" +
+                Command($@"powershell -ExecutionPolicy Bypass -File ""{PathRules.Normalize(p.Project.SharePath)}\client\Start-YSMigration.ps1"" -Reset") + "Daarna <code>gpupdate /target:computer</code>, of wacht op de volgende beleidsverversing.") +
+            Problem("Een beheerscript start niet", "Een beleid voor uitvoering houdt het tegen, of Windows ziet het als gedownload bestand. Start het zo, vanuit de map van het script:" +
+                Command(@"powershell -ExecutionPolicy Bypass -File .\Deploy-YSOfficeGpo.ps1 -WhatIf")) +
             Problem("Status Kritiek in het dashboard", "Office is verwijderd, maar Microsoft 365 staat er nog niet op. De machine blijft het zelf proberen. Kijk als eerste naar internettoegang en vrije schijfruimte.") +
             "</tbody></table>");
 

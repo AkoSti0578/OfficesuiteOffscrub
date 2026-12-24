@@ -101,7 +101,7 @@ jobs:
         run: ./installer/Sign-Files.ps1 -Path (Get-ChildItem artifacts -Recurse -Filter *.msi).FullName
 
       - name: Build an older MSI for the upgrade test
-        run: dotnet build installer -c Release -p:VersionPrefix=0.0.1 -p:PublishDir=${{ github.workspace }}\publish\ -o ${{ runner.temp }}\older
+        run: dotnet build installer -c Release --no-incremental -p:VersionPrefix=0.0.1 -p:PublishDir=${{ github.workspace }}\publish\ -o ${{ runner.temp }}\older
 
       - name: Install, upgrade, start and remove
         shell: pwsh

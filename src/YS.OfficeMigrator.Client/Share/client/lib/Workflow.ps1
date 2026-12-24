@@ -93,17 +93,41 @@ function Start-YSWorkflow {
                 break
             }
         }
+        if ($state.removalStarted) { Set-YSStayAwake $true }
         $state.status = if ($state.removalStarted -and $state.status -eq 'critical') { 'critical' } else { 'running' }
         $phase = $state.phase
         try { $outcome = & $script:PhaseHandlers[$phase] }
         catch {
             Write-YSLog "Onverwachte fout in fase $($phase): $($_.Exception.Message) $($_.ScriptStackTrace)" -Level error
-            $outcome = New-YSOutcome -Type retry -Code ('ERROR-' + $phase.ToUpperInvariant()) -Message $_.Exception.Message
+            $outcome = Get-YSErrorOutcome -Phase $phase -Message $_.Exception.Message
         }
         if (-not (Set-YSOutcome $outcome)) { break }
     }
+    if ($state.removalStarted) { Set-YSStayAwake $false }
     if ($state.finished) { Complete-YSCleanup }
     $state
+}
+
+function Get-YSErrorOutcome {
+    <#
+    .SYNOPSIS
+        What to do after an error nobody expected. After the removal has started, the same error must never keep the
+        machine from reaching the installation.
+    #>
+    param([Parameter(Mandatory)] [string] $Phase, [string] $Message)
+    $state = $script:Context.State
+    $status = $null
+    if ($state.removalStarted) {
+        $state.unexpectedErrors = [int]$state.unexpectedErrors + 1
+        if ($Phase -in 'remove', 'reboot' -and $state.unexpectedErrors -ge 3) {
+            $state.unexpectedErrors = 0
+            Add-YSTimeline "Onverwachte fout: $Message De migratie gaat verder met installeren." -Level warning
+            return New-YSOutcome -Type next -Phase install
+        }
+        if ($script:Context.Settings.install.enabled -and -not $state.installed) { $status = 'critical' }
+        elseif ($state.unexpectedErrors -ge 10) { return New-YSOutcome -Type finish -Status failed -Message "Gestopt na $($state.unexpectedErrors) onverwachte fouten: $Message" }
+    }
+    New-YSOutcome -Type retry -Status $status -Code ('ERROR-' + $Phase.ToUpperInvariant()) -Message $Message
 }
 
 function Test-YSTimeToRun {
@@ -253,6 +277,9 @@ function Invoke-YSInventoryPhase {
     $plan = Get-YSCurrentPlan -Inventory $inventory
     $state.plan = $plan
     foreach ($note in $plan.notes) { Add-YSTimeline $note }
+    if ($plan.action -eq 'migrate' -and (Test-YSNoOfficeToReplace $inventory.products)) {
+        return New-YSOutcome -Type finish -Status attention -Message 'Overgeslagen: er staat geen Office op deze machine, en het pakket vervangt alleen bestaande Office.'
+    }
     switch ($plan.action) {
         'none' {
             $state.after = $state.before
@@ -263,6 +290,13 @@ function Invoke-YSInventoryPhase {
     }
     $phase = if ($plan.install -and $plan.install.needed) { 'stage' } else { 'user' }
     New-YSOutcome -Type next -Phase $phase -Message ('Plan: ' + (Format-YSPlan $plan))
+}
+
+function Test-YSNoOfficeToReplace {
+    # A choice of the engineer: machines that never had Office do not get it now either.
+    param([AllowEmptyCollection()] [object[]] $Products)
+    $install = $script:Context.Settings.install
+    [bool]$install.onlyWhereOffice -and $install.enabled -and @($Products | Where-Object { $_.family -in 'suite', 'visio', 'project' }).Count -eq 0
 }
 
 function Format-YSPlan {
@@ -291,7 +325,12 @@ function Invoke-YSStagePhase {
     try { $state.source = Invoke-YSStaging -InstallPlan $state.plan.install -Attempt ([int]$state.attempts) }
     catch {
         $state.source = $null
-        return New-YSOutcome -Type retry -Code 'SOURCE' -Message "De installatiebestanden zijn nog niet compleet. $($_.Exception.Message)"
+        $problem = $_.Exception.Message
+        # A laptop that is away for weeks is not a failed machine. What was already copied stays.
+        if (-not (Test-YSSourceReachable) -and ((Get-YSUtcNow) - (ConvertTo-YSUtc $state.startedUtc)).TotalDays -lt 30) {
+            return New-YSOutcome -Type wait -Minutes 60 -Message 'Geen verbinding met de share of het internet. De installatiebestanden komen later.'
+        }
+        return New-YSOutcome -Type retry -Code 'SOURCE' -Message "De installatiebestanden zijn nog niet compleet. $problem"
     }
     New-YSOutcome -Type next -Phase user -Message "Microsoft 365 versie $($state.source.version) staat klaar en is gecontroleerd."
 }
@@ -483,7 +522,12 @@ function Invoke-YSInstallPhase {
     $state = $script:Context.State
     $plan = $state.plan.install
     if (-not $plan -or -not $plan.needed) { return New-YSOutcome -Type next -Phase verify }
-    if (Test-YSInstallerBusy) { return New-YSOutcome -Type wait -Minutes 5 -Message 'Er loopt een andere installatie; daarna gaat het verder.' }
+    if (Test-YSInstallerBusy) {
+        # An installation that hangs must not keep a user without Office.
+        $state.installerWaits = [int]$state.installerWaits + 1
+        if (-not $state.removalStarted -or $state.installerWaits -le 12) { return New-YSOutcome -Type wait -Minutes 5 -Message 'Er loopt een andere installatie; daarna gaat het verder.' }
+        Add-YSTimeline 'Een andere installatie blijft al een uur hangen. Microsoft 365 wordt toch geïnstalleerd.' -Level warning
+    }
 
     # Changing the bitness removes the current installation first, so this is a point of no return as well.
     if ($plan.migrateArch -and -not $state.removalStarted) {
@@ -601,6 +645,12 @@ function Complete-YSCleanup {
     $completed = ConvertTo-YSUtc $state.completedUtc
     if (-not $state.statusSent -and $completed -and ((Get-YSUtcNow) - $completed).TotalDays -lt 14) { return }
 
+    # Leave the user the time to read that it is finished.
+    if ($completed -and ((Get-YSUtcNow) - $completed).TotalMinutes -lt 60 -and (Test-YSWindowOpen)) { return }
+    Stop-YSProgress
+    Remove-YSUserFolder
+    Save-YSState
+
     $done = Join-Path $script:Context.Root 'done'
     if (-not (Test-Path -LiteralPath $done)) { $null = New-Item -ItemType Directory -Path $done -Force }
     if ($state.manifestHash) { Write-YSFileAtomic -Path (Join-Path $done $state.manifestHash) -Text "$($state.status) $($state.completedUtc)" }
@@ -652,6 +702,7 @@ function Show-YSDryRun {
     foreach ($note in $plan.notes) { & $say 'inventory' $note }
     if ($plan.action -eq 'blocked') { $state.status = 'attention'; & $say 'inventory' "Zou NIET beginnen: $($plan.blocked -join ' ')"; return }
     if ($plan.action -eq 'none') { $state.status = 'completed'; $state.finished = $true; & $say 'inventory' 'Er hoeft niets te gebeuren: deze machine voldoet al.'; return }
+    if (Test-YSNoOfficeToReplace $inventory.products) { $state.status = 'attention'; $state.finished = $true; & $say 'inventory' 'Zou deze machine overslaan: er staat geen Office.'; return }
     & $say 'inventory' "Plan: $(Format-YSPlan $plan)"
 
     & $say 'stage' '3. Klaarzetten'

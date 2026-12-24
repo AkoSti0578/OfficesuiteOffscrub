@@ -39,6 +39,7 @@ public class ValidationTests
         { "combo.msi2016", p => p.Removal.Releases.Set(ReleaseKeys.Msi2016, false) },
         { "combo.msi2016.visio", p => p.Removal.Families.Set(FamilyKeys.Visio, false) },
         { "combo.msi2016.project", p => p.Removal.Families.Set(FamilyKeys.Project, false) },
+        { "combo.msi2016.languagepack", p => p.Removal.Families.Set(FamilyKeys.LanguagePack, false) },
         { "combo.msi2016.lync", p => p.Removal.Families.Set(FamilyKeys.Lync, false) },
         { "combo.c2r", p => p.Removal.Releases.Set("c2r-2019", false) },
         { "combo.c2r", p => p.Removal.Releases.Set("c2r-2013", false) },

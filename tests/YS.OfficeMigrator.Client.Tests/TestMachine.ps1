@@ -46,6 +46,8 @@ function New-TestMachine {
         FreeGB           = 80
         OnBattery        = $false
         InstallerBusy    = $false
+        InventoryBroken  = 0
+        WindowOpen       = $false
         PendingReboot    = $false
         VBScript         = $true
         Publisher        = $false
@@ -97,7 +99,7 @@ function New-TestSettings {
         }
         install       = @{ enabled = $true; productId = 'O365ProPlusRetail'; architecture = 64; channel = 'MonthlyEnterprise'; version = $null; languageMode = 'fixed'
             languages     = @('nl-nl'); whereInstalled = @(@{ family = 'visio'; productId = 'VisioProRetail' }, @{ family = 'project'; productId = 'ProjectProRetail' })
-            excludedApps  = @('Groove', 'Lync', 'Publisher'); source = 'shareThenCdn'; sourceVersion = '16.0.19426.20218'; sourceLanguages = @('nl-nl', 'en-us')
+            excludedApps  = @('Groove', 'Lync', 'Publisher'); source = 'shareThenCdn'; onlyWhereOffice = $false; sourceVersion = '16.0.19426.20218'; sourceLanguages = @('nl-nl', 'en-us')
         }
         user          = @{ behaviour = 'notify'; title = 'Office wordt vernieuwd'; text = 'Sla uw werk op.'; support = $null; maxDeferrals = 3; deferralHours = 4
             deadline                  = '2027-01-25T17:00:00'; windowStart = '19:00'; windowEnd = '06:00'
@@ -283,6 +285,7 @@ function Initialize-TestMocks {
     Mock -ModuleName YSOfficeMigrator Get-YSLocalNow { $global:Machine.Now.ToLocalTime() }
     Mock -ModuleName YSOfficeMigrator Start-Sleep { }
     Mock -ModuleName YSOfficeMigrator Get-YSUninstallEntry {
+        if ($global:Machine.InventoryBroken -gt 0) { $global:Machine.InventoryBroken--; throw 'Het register is niet te lezen.' }
         $global:Machine.Msi
         foreach ($c in $global:Machine.ClickToRun) { foreach ($id in $c.ProductIds) { foreach ($language in $c.Languages) { New-UninstallEntry "$id - $language" "$id - $language" $c.Version } } }
     }
@@ -297,6 +300,10 @@ function Initialize-TestMocks {
     Mock -ModuleName YSOfficeMigrator Get-YSSystemLanguage { $global:Machine.SystemLanguage }
     Mock -ModuleName YSOfficeMigrator Get-YSFreeSpaceGB { $global:Machine.FreeGB }
     Mock -ModuleName YSOfficeMigrator Test-YSOnBattery { $global:Machine.OnBattery }
+    Mock -ModuleName YSOfficeMigrator Test-YSInternet { $global:Machine.CdnOnline }
+    Mock -ModuleName YSOfficeMigrator Set-YSStayAwake { }
+    Mock -ModuleName YSOfficeMigrator Test-YSWindowOpen { $global:Machine.WindowOpen }
+    Mock -ModuleName YSOfficeMigrator Stop-YSProgress { }
     Mock -ModuleName YSOfficeMigrator Test-YSInstallerBusy { $global:Machine.InstallerBusy }
     Mock -ModuleName YSOfficeMigrator Test-YSPendingReboot { $global:Machine.PendingReboot }
     Mock -ModuleName YSOfficeMigrator Write-YSEvent { }

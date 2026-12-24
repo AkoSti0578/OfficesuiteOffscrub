@@ -3,7 +3,7 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestMachine.ps1')
     $script:gpoScripts = Join-Path $script:ClientRoot 'Gpo'
-    $script:names = 'Import-GPO', 'Get-GPO', 'Get-GPOReport', 'Set-GPPermission', 'New-GPLink', 'Get-GPInheritance', 'Remove-GPO'
+    $script:names = 'Import-GPO', 'Get-GPO', 'Get-GPOReport', 'Set-GPPermission', 'New-GPLink', 'Get-GPInheritance', 'Remove-GPO', 'Get-GPPermission'
 
     # Functions win from cmdlets. $global:Domain is the simulated domain; $global:Calls lists every change.
     function global:Get-GPO { param($Name, $Domain, $ErrorAction) $global:Domain.Gpos[$Name] }
@@ -15,6 +15,7 @@ BeforeAll {
         $global:Domain.Gpos[$TargetName]
     }
     function global:Set-GPPermission { param($Name, $Domain, $TargetName, $TargetType, $PermissionLevel, [switch] $Replace) $global:Calls.Add("permission $TargetName $PermissionLevel") }
+    function global:Get-GPPermission { param($Name, $Domain, [switch] $All) $global:Domain.Apply | ForEach-Object { [pscustomobject]@{ Permission = 'GpoApply'; Trustee = [pscustomobject]@{ Name = $_.Name; Sid = [pscustomobject]@{ Value = $_.Sid } } } } }
     function global:Get-GPInheritance { param($Target, $Domain) if ($Target -notin $global:Domain.Ous) { throw 'niet gevonden' }; [pscustomobject]@{ GpoLinks = @($global:Domain.Links | Where-Object { $_.Target -eq $Target }) } }
     function global:New-GPLink { param($Name, $Domain, $Target, $LinkEnabled) $global:Calls.Add("link $Name $Target"); $global:Domain.Links += [pscustomobject]@{ DisplayName = $Name; Target = $Target } }
     function global:Remove-GPO { param($Name, $Domain) $global:Calls.Add("remove $Name"); $global:Domain.Gpos.Remove($Name) }
@@ -40,7 +41,7 @@ Describe 'GPO scripts' {
         Save-Settings
         $ours = "<GPO><Computer><ExtensionData><Task name='$($settings.taskName)' args='$($settings.bootstrapHash) $($settings.manifestHash)'/></ExtensionData></Computer><User/><LinksTo><SOMPath>bakkerij.local/Pilot</SOMPath></LinksTo></GPO>"
         $global:Calls = New-Object Collections.Generic.List[string]
-        $global:Domain = @{ Gpos = @{}; Ous = @('OU=Pilot,DC=bakkerij,DC=local'); Links = @(); ImportedReport = $ours }
+        $global:Domain = @{ Gpos = @{}; Ous = @('OU=Pilot,DC=bakkerij,DC=local'); Links = @(); ImportedReport = $ours; Apply = @(@{ Name = 'Authenticated Users'; Sid = 'S-1-5-11' }) }
         $deploy = Join-Path $folder '2_GPO/Deploy-YSOfficeGpo.ps1'
         $remove = Join-Path $folder '2_GPO/Remove-YSOfficeGpo.ps1'
     }
@@ -58,6 +59,28 @@ Describe 'GPO scripts' {
         $settings.filterGroup = $null; Save-Settings
         & $deploy *> $null
         $global:Calls | Should -Be "import YS Office $id"
+    }
+
+    It 'widens the filter of an earlier pilot when the package has no group' {
+        $settings.filterGroup = $null; Save-Settings
+        $global:Domain.Gpos['YS Office'] = [pscustomobject]@{ DisplayName = 'YS Office'; GpoStatus = ''; Report = $ours }
+        $global:Domain.Apply = @(@{ Name = 'GG_Pilot'; Sid = 'S-1-5-21-1-2-3-1200' })
+        $output = & $deploy -Force 6>&1 | Out-String
+        $output | Should -Match 'alleen voor: GG_Pilot'
+        @($global:Calls -match '^permission .* GpoApply$').Count | Should -Be 1
+    } -Skip:(-not ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows))
+
+    It 'names other groups that still apply the GPO' {
+        $global:Domain.Apply = @(@{ Name = 'GG_Pilot'; Sid = 'S-1-5-21-1-2-3-1200' }, @{ Name = 'GG_Oud'; Sid = 'S-1-5-21-1-2-3-1201' })
+        $output = & $deploy 3>&1 6>$null | Out-String
+        $output | Should -Match 'GG_Oud'
+        $output | Should -Not -Match 'GG_Pilot'
+    } -Skip:(-not ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows))
+
+    It 'does not replace its own GPO when somebody added other settings' {
+        $global:Domain.Gpos['YS Office'] = [pscustomobject]@{ DisplayName = 'YS Office'; Report = $ours.Replace('</Computer>', '<ExtensionData><Other/></ExtensionData></Computer>') }
+        { & $deploy *> $null } | Should -Throw '*andere instellingen*'
+        $global:Calls | Should -BeNullOrEmpty
     }
 
     It 'changes nothing with -WhatIf, also with a link' {
@@ -116,6 +139,44 @@ Describe 'GPO scripts' {
         & $remove -Force *> $null
         & $remove -Force *> $null
         $global:Calls | Should -Be 'remove YS Office'
+    }
+}
+
+Describe 'Folders of the share' {
+    BeforeAll {
+        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:ClientRoot 'Setup/New-YSOfficeShare.ps1'), [ref]$null, [ref]$null)
+        foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($definition.Extent.Text)) }
+        $known = 'manifest.json', 'bootstrap.ps1', 'client', 'ODT'
+    }
+
+    It 'accepts <Name>' -ForEach @(
+        @{ Name = 'a folder that does not exist yet'; Items = $null }, @{ Name = 'an empty folder'; Items = @() }
+        @{ Name = 'an earlier package'; Items = 'manifest.json', 'client/', 'ODT/' }
+    ) {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        if ($null -ne $Items) { $null = New-Item -ItemType Directory $folder; foreach ($item in $Items) { $null = New-Item (Join-Path $folder $item) -ItemType $(if ($item.EndsWith('/')) { 'Directory' } else { 'File' }) } }
+        { Assert-OwnFolder -Folder $folder -Purpose 'het pakket' -Known $known } | Should -Not -Throw
+    }
+
+    It 'refuses a folder with files of somebody else' {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory $folder, (Join-Path $folder 'Boekhouding'), (Join-Path $folder 'client')
+        { Assert-OwnFolder -Folder $folder -Purpose 'het pakket' -Known $known } | Should -Throw '*Boekhouding*niets gewijzigd*'
+    }
+
+    It 'accepts status files in the log folder, and nothing else' {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory $folder
+        [IO.File]::WriteAllText((Join-Path $folder 'PC-01.json'), 'x')
+        { Assert-OwnFolder -Folder $folder -Purpose 'de log' -Pattern '\.json$' } | Should -Not -Throw
+        [IO.File]::WriteAllText((Join-Path $folder 'IIS.log'), 'x')
+        { Assert-OwnFolder -Folder $folder -Purpose 'de log' -Pattern '\.json$' } | Should -Throw '*IIS.log*'
+    }
+
+    It 'checks the folders before it changes anything' {
+        $text = [IO.File]::ReadAllText((Join-Path $script:ClientRoot 'Setup/New-YSOfficeShare.ps1'))
+        $check = $text.LastIndexOf('Assert-OwnFolder -Folder')
+        foreach ($change in '$null = New-SmbShare', 'Set-FolderRight -Folder $packageFolder', 'robocopy.exe" $source') { $text.IndexOf($change) | Should -BeGreaterThan $check }
     }
 }
 

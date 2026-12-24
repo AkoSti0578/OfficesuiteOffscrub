@@ -27,12 +27,13 @@ function Read-DialogData {
     finally { $stream.Dispose() }
 }
 
+# ShowActivated is off: whoever is typing must not start the migration with the Enter key by accident.
 # <xaml>
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="580" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="15" Foreground="#2B1A36" UseLayoutRounding="True"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Display" ShowActivated="False">
   <Window.Resources>
     <Style x:Key="ButtonBase" TargetType="Button">
       <Setter Property="Padding" Value="22,10"/>
@@ -224,7 +225,6 @@ switch ($Mode) {
         $ends = [DateTime]::UtcNow.AddMinutes([int]$data.countdownMinutes)
     }
     'Progress' {
-        $window.ShowActivated = $false
         $window.WindowStartupLocation = 'Manual'
         $ui.Body.Text = 'U kunt blijven werken in andere programma''s. Laat Word, Excel en Outlook nog even dicht en zet de computer niet uit.'
         $ui.ProgressCard.Visibility = $visible
@@ -247,7 +247,7 @@ $ui.Go.Add_Click({
         if (-not (Show-OpenApp)) { Close-Dialog 10; return }
         # Consent is given; now wait until the user has saved and closed everything.
         $script:closing = $true
-        $ui.Go.IsEnabled = $false
+        $ui.Go.Visibility = $hidden
         $ui.AppsTitle.Text = 'Sla uw werk op en sluit nog:'
         if ($Mode -eq 'Prompt') { $ui.Body.Text = 'Het vernieuwen begint vanzelf zodra deze programma''s dicht zijn.' }
     })

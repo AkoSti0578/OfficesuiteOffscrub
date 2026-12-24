@@ -216,6 +216,9 @@ function New-YSState {
         removalDone        = $false
         removalRounds      = 0
         installAttempts    = 0
+        installerWaits     = 0
+        # Unexpected errors after the removal started, so the same error can never keep a machine without Office.
+        unexpectedErrors   = 0
         installed          = $false
         lastStopCheckUtc   = $null
         plan               = $null
@@ -223,6 +226,8 @@ function New-YSState {
         stageDelayed       = $false
         finalRebootDone    = $false
         user               = [pscustomobject]@{ deferralsUsed = 0; nextPromptUtc = $null; approvedUtc = $null; forced = $false }
+        # The folder with the window for the user; its name is different every time.
+        uiFolder           = $null
         reboot             = [pscustomobject]@{ needed = $false; requests = 0; requestedUtc = $null; bootTimeUtc = $null; next = $null }
         before             = @()
         after              = @()

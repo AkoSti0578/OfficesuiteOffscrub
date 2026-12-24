@@ -78,6 +78,13 @@ Describe 'Bootstrap' {
         $global:Tasks.Count | Should -Be 0
     }
 
+    It 'is quiet when the network is gone' {
+        Rename-Item $package.Share ($package.Share + '.away')
+        { & $run } | Should -Not -Throw
+        $global:Tasks.Count | Should -Be 0
+        Join-Path $package.Root 'current.json' | Should -Not -Exist
+    }
+
     It 'respects the emergency brake' {
         [IO.File]::WriteAllText((Join-Path $package.Share 'STOP'), '')
         & $run

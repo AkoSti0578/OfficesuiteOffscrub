@@ -103,20 +103,29 @@ function Resolve-YSUserAnswer {
 
 #region Windows in the user's session
 
-function Get-YSUserFolder { Join-Path (Split-Path $script:Context.Root -Parent) 'OfficeMigrator.UI' }
+function Remove-YSUserFolder {
+    <#
+    .SYNOPSIS
+        Removes the folder this client made earlier. Its name comes from the state file, which only SYSTEM can write, and
+        users can only read in it. So there is never a link in it that would make SYSTEM delete something else.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only touches the private folder for messages.')]
+    param()
+    $folder = $script:Context.State.uiFolder
+    if ($folder -and (Test-Path -LiteralPath $folder)) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+    $script:Context.State.uiFolder = $null
+}
 
 function Initialize-YSUserFolder {
     <#
     .SYNOPSIS
-        Prepares the only folder users can read. Users may create folders in ProgramData, so an existing one is not trusted.
+        Prepares the only folder users can read. Users may create folders in ProgramData, so a fixed name could be taken
+        or replaced by a link. A new name every time cannot.
     #>
-    $folder = Get-YSUserFolder
-    if (Test-Path -LiteralPath $folder) {
-        $item = Get-Item -LiteralPath $folder -Force
-        if ($item.Attributes -match 'ReparsePoint') { [IO.Directory]::Delete($folder) }
-        else { Remove-Item -LiteralPath $folder -Recurse -Force }
-    }
-    # Fails when somebody creates the folder in between; that is what we want.
+    Remove-YSUserFolder
+    $folder = Join-Path (Split-Path $script:Context.Root -Parent) ('OfficeMigrator.UI-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+    $script:Context.State.uiFolder = $folder
+    Save-YSState
     $null = New-Item -ItemType Directory -Path $folder -ErrorAction Stop
     $null = Set-YSUserFolderRight -Folder $folder
     if (@(Get-ChildItem -LiteralPath $folder -Force).Count -gt 0) { throw 'De map voor meldingen is niet leeg.' }
@@ -210,6 +219,10 @@ function Show-YSUserDialog {
     Write-YSLog ("Melding {0}: antwoord {1}" -f $Mode, ($codes -join ', '))
 
     $valid = @($codes | Where-Object { $script:DialogCode.Values -contains $_ })
+    $strange = @($codes | Where-Object { $null -ne $_ -and $script:DialogCode.Values -notcontains $_ })
+    if ($valid.Count -eq 0 -and $strange.Count -gt 0) {
+        Add-YSTimeline "Het venster kon niet getoond worden (code $($strange[0])). Houdt AppLocker of App Control scripts van gebruikers tegen?" -Level warning
+    }
     if ($Mode -ne 'Prompt') {
         # No window means no warning. Use the plain Windows message instead and still give people the promised time.
         if ($valid.Count -eq 0) { Send-YSPlainMessage -Mode $Mode -Minutes $Data['countdownMinutes'] }
@@ -246,10 +259,10 @@ function Show-YSProgress {
     try {
         $users = @(Get-YSSignedInUser)
         if ($users.Count -eq 0) { return }
-        $folder = Get-YSUserFolder
+        $folder = $script:Context.State.uiFolder
         $data = @{ message = $Text; step = $Step; finished = [bool]$Finished; updatedUtc = Format-YSUtc (Get-YSUtcNow) }
         $running = @(Get-ScheduledTask -TaskPath '\YellowSpring\' -TaskName 'OfficeMigrator melding *' -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Running' })
-        if ($running.Count -eq 0) {
+        if ($running.Count -eq 0 -or -not $folder) {
             $folder = Initialize-YSUserFolder
             Write-YSDialogData -Folder $folder -Mode 'Progress' -Data $data
             foreach ($user in $users) { $null = Start-YSUserTask -User $user -Folder $folder -Mode 'Progress' }
@@ -257,6 +270,10 @@ function Show-YSProgress {
         else { Write-YSDialogData -Folder $folder -Mode 'Progress' -Data $data }
     }
     catch { Write-YSLog "Voortgang niet getoond: $($_.Exception.Message)" }
+}
+
+function Test-YSWindowOpen {
+    @(Get-ScheduledTask -TaskPath '\YellowSpring\' -TaskName 'OfficeMigrator melding *' -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Running' }).Count -gt 0
 }
 
 function Stop-YSProgress {

@@ -3,7 +3,8 @@
     Maakt de share en de logshare voor de Office-migratie, zet de rechten en kopieert het pakket.
 .DESCRIPTION
     Voer dit uit op de fileserver, als administrator, vanuit de map 3_Setup van het pakket. Het script is te herhalen:
-    na een ververst pakket voert u het opnieuw uit. Bestaande shares behouden hun sharerechten.
+    na een ververst pakket voert u het opnieuw uit. Bestaande shares behouden hun sharerechten. Staan er in een map al
+    andere bestanden, dan stopt het script zonder iets te wijzigen.
 
     Rechten op de pakketmap: computers lezen, alleen de beheergroep schrijft.
     Rechten op de logmap: elke computer maakt zijn eigen bestand en kan de bestanden van andere computers niet lezen.
@@ -52,6 +53,19 @@ function Resolve-Group([string] $Name, [string] $DomainSid) {
         if ($Name -match '(^|\\)Domain Admins$') { return New-Object Security.Principal.SecurityIdentifier("$DomainSid-512") }
         throw "De beheergroep '$Name' bestaat niet in dit domein. Controleer de naam in de app bij Share en GPO."
     }
+}
+
+function Get-ForeignItem([string] $Folder, [string[]] $Known, [string] $Pattern) {
+    # Files and folders that have nothing to do with this tool. Their rights and contents are none of our business.
+    if (-not (Test-Path -LiteralPath $Folder)) { return }
+    @(Get-ChildItem -LiteralPath $Folder -Force | Where-Object { $Known -notcontains $_.Name -and -not ($Pattern -and -not $_.PSIsContainer -and $_.Name -match $Pattern) } | ForEach-Object { $_.Name })
+}
+
+function Assert-OwnFolder([string] $Folder, [string] $Purpose, [string[]] $Known = @(), [string] $Pattern) {
+    $foreign = @(Get-ForeignItem -Folder $Folder -Known $Known -Pattern $Pattern)
+    if ($foreign.Count -eq 0) { return }
+    $some = ($foreign | Select-Object -First 5) -join ', '
+    throw "In $Folder staan $($foreign.Count) andere bestanden of mappen ($some). Dit script zet nieuwe rechten op de map voor $Purpose en mag daarom alleen een eigen map gebruiken. Er is niets gewijzigd. Kies een lege map, of pas het pad in de app aan naar een submap."
 }
 
 function Get-AccountName([Security.Principal.SecurityIdentifier] $Sid) { $Sid.Translate([Security.Principal.NTAccount]).Value }
@@ -154,6 +168,17 @@ elseif (-not $LogLocalPath) { $LogLocalPath = $LocalPath.TrimEnd('\') + 'Log' }
 $packageFolder = if ($packageUnc.Sub) { Join-Path $LocalPath $packageUnc.Sub } else { $LocalPath }
 $logFolder = if ($logUnc.Sub) { Join-Path $LogLocalPath $logUnc.Sub } else { $LogLocalPath }
 
+# Never take over a folder that holds anything else. New rights would lock people out of their own files.
+$previous = $null
+if (Test-Path -LiteralPath (Join-Path $packageFolder 'manifest.json')) {
+    try { $previous = Get-Content -LiteralPath (Join-Path $packageFolder 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $previous = $null }
+}
+$ownNames = @('manifest.json', 'bootstrap.ps1', 'STOP', 'STOP.txt') + @(@($manifest.files) + @($previous.files) | Where-Object { $_ } | ForEach-Object { ([string]$_.path).Split('\')[0] }) | Select-Object -Unique
+Assert-OwnFolder -Folder $packageFolder -Purpose 'het pakket' -Known $ownNames
+Assert-OwnFolder -Folder $logFolder -Purpose 'de log' -Pattern '\.json$'
+if ($packageUnc.Sub -and -not $packageShare) { Assert-OwnFolder -Folder $LocalPath -Purpose 'de share' -Known @($packageUnc.Sub.Split('\')[0], $logUnc.Sub.Split('\')[0]) }
+if ($logUnc.Sub -and -not $logShare) { Assert-OwnFolder -Folder $LogLocalPath -Purpose 'de logshare' -Known @($packageUnc.Sub.Split('\')[0], $logUnc.Sub.Split('\')[0]) }
+
 $size = ($manifest.files | Measure-Object -Property size -Sum).Sum
 $drive = New-Object IO.DriveInfo($LocalPath.Substring(0, 1))
 if ($drive.AvailableFreeSpace -lt $size * 1.1) { throw ('Te weinig ruimte op {0}: het pakket is {1:N1} GB en er is {2:N1} GB vrij.' -f $drive.Name, ($size / 1GB), ($drive.AvailableFreeSpace / 1GB)) }
@@ -198,16 +223,18 @@ if ($PSCmdlet.ShouldProcess($packageFolder, 'Pakket kopiëren')) {
     & "$env:SystemRoot\System32\robocopy.exe" $source $packageFolder /E /COPY:DT /DCOPY:T /R:2 /W:5 /NP /NFL /NDL /NJH /NJS
     if ($LASTEXITCODE -ge 8) { throw "Kopiëren is mislukt (robocopy gaf code $LASTEXITCODE)." }
 
-    $keep = @{ 'manifest.json' = $true; 'bootstrap.ps1' = $true; 'STOP' = $true; 'STOP.txt' = $true }
+    $keep = @{ 'manifest.json' = $true; 'bootstrap.ps1' = $true }
     foreach ($file in $manifest.files) {
         $keep[$file.path] = $true
         if ((Get-FileHash -LiteralPath (Join-Path $packageFolder $file.path) -Algorithm SHA256).Hash -ne $file.sha256) { throw "$($file.path) is niet goed gekopieerd. Voer het script opnieuw uit." }
     }
     Write-Step "Pakket gekopieerd; alle $(@($manifest.files).Count) controlegetallen kloppen."
 
-    $old = @(Get-ChildItem -LiteralPath $packageFolder -Recurse -File -Force | Where-Object { -not $keep.ContainsKey($_.FullName.Substring($packageFolder.TrimEnd('\').Length + 1)) })
+    # Only what the previous manifest names. Anything else in this folder was put there by a person.
+    $old = @($previous.files | Where-Object { $_ -and $_.path -and -not $keep.ContainsKey($_.path) -and $_.path -notmatch '(^|\\)\.\.(\\|$)|^\\|:' } |
+            ForEach-Object { Join-Path $packageFolder $_.path } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
     if ($old.Count -gt 0 -and $PSCmdlet.ShouldProcess($packageFolder, "$($old.Count) bestanden van een eerder pakket verwijderen")) {
-        $old | Remove-Item -Force
+        foreach ($path in $old) { Remove-Item -LiteralPath $path -Force }
         Write-Step "$($old.Count) bestanden van een eerder pakket verwijderd."
     }
 }

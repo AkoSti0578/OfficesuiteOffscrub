@@ -66,6 +66,7 @@ public static class ProfileSummary
             new("Project", Optional(o.ProjectApp)),
             new("Zonder", o.ExcludedApps.Count == 0 ? "Alles wordt geïnstalleerd" : string.Join(", ", o.ExcludedApps.Select(a => ShortAppName(a)))),
             new("Bron", Source(o.Source)),
+            new("Machines zonder Office", o.OnlyWhereOffice ? "Worden overgeslagen" : "Krijgen het ook"),
         ];
         if (o.SharedComputerLicensing)
         {

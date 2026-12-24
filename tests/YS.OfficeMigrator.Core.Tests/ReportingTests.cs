@@ -38,6 +38,15 @@ public sealed class ReportingTests : IDisposable
     }
 
     [Fact]
+    public void Reinstalled_machine_with_a_second_file_counts_once()
+    {
+        Write("PC-01.json", Critical);
+        Write("PC-01.2.json", """{"schemaVersion":1,"computer":"PC-01","state":"completed","updatedUtc":"2026-12-20T09:00:00Z"}""");
+        var machine = new StatusReader().Read(_folder).Machines.Single();
+        Assert.Equal(("PC-01", MachineState.Completed, null), (machine.Computer, machine.State, machine.FileWarning));
+    }
+
+    [Fact]
     public void Refused_start_is_visible_but_never_hides_a_critical_machine()
     {
         Write("PC-01.json", Critical);

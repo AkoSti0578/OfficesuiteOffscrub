@@ -201,6 +201,30 @@ function Test-YSOnBattery {
     $batteries.Count -gt 0 -and @($batteries | Where-Object { $_.BatteryStatus -eq 1 }).Count -gt 0
 }
 
+function Test-YSInternet {
+    # The opinion of Windows itself, so it also holds behind a proxy. When in doubt: yes, then a failure counts as one.
+    try { @(Get-NetConnectionProfile -ErrorAction Stop | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }).Count -gt 0 }
+    catch { $true }
+}
+
+function Set-YSStayAwake {
+    <#
+    .SYNOPSIS
+        Asks Windows not to go to sleep while Office is being replaced. Ends by itself together with this process.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only holds for this process.')]
+    param([Parameter(Mandatory)] [bool] $Awake)
+    if ($script:Context.DryRun) { return }
+    try {
+        if (-not ('YellowSpring.Power' -as [type])) {
+            Add-Type -Namespace YellowSpring -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint state);'
+        }
+        # ES_CONTINUOUS, with or without ES_SYSTEM_REQUIRED
+        $null = [YellowSpring.Power]::SetThreadExecutionState([uint32]$(if ($Awake) { 2147483649 } else { 2147483648 }))
+    }
+    catch { Write-YSLog "Slaapstand niet tegen te houden: $($_.Exception.Message)" }
+}
+
 function Test-YSInstallerBusy {
     # Windows Installer holds this mutex while an MSI is being installed.
     $mutex = $null

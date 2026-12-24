@@ -57,6 +57,13 @@ function Get-YSVisioProjectLanguage {
         }) | Select-Object -Unique
 }
 
+function Get-YSMissingLanguage {
+    # When Windows does not tell which languages there are, installing again and again would not change that.
+    param([Parameter(Mandatory)] $Product, [string[]] $Needed)
+    if (@($Product.languages).Count -eq 0) { return }
+    @($Needed | Where-Object { @($Product.languages) -notcontains $_ })
+}
+
 function Get-YSConflict {
     <#
     .SYNOPSIS
@@ -228,7 +235,7 @@ function Get-YSInstallPlan {
         if ($existing.architecture -ne $architecture) { $reasons += "$id is $($existing.architecture) in plaats van $architecture" }
         if ($existing.channel -ne $install.channel) { $reasons += "$id gebruikt een ander updatekanaal" }
         $needed = if ($id -match '^(Visio|Project)') { Get-YSVisioProjectLanguage $languages } else { $languages }
-        $missing = @($needed | Where-Object { @($existing.languages) -notcontains $_ })
+        $missing = @(Get-YSMissingLanguage -Product $existing -Needed $needed)
         if ($missing.Count -gt 0) { $reasons += "$id mist de taal $($missing -join ', ')" }
     }
     [pscustomobject]@{

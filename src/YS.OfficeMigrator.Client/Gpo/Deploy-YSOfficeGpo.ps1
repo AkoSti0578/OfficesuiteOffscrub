@@ -7,7 +7,7 @@
 .PARAMETER LinkTo
     Distinguished name van de OU, bijvoorbeeld 'OU=Werkplekken,DC=bedrijf,DC=local'. Het hele domein wordt geweigerd.
 .PARAMETER Force
-    Koppelt zonder extra bevestiging. Bedoeld voor automatisering.
+    Koppelt en verwijdert een oud filter zonder extra bevestiging. Bedoeld voor automatisering.
 .EXAMPLE
     .\Deploy-YSOfficeGpo.ps1 -WhatIf
 .EXAMPLE
@@ -33,7 +33,12 @@ function Test-OwnGpo([string] $Report) {
     # Import-GPO replaces every setting. Only allow that for an empty GPO or one this tool made.
     [xml] $xml = $Report
     $extensions = @($xml.GPO.Computer.ExtensionData) + @($xml.GPO.User.ExtensionData) | Where-Object { $_ }
-    @($extensions).Count -eq 0 -or $Report.Contains($settings.taskName)
+    @($extensions).Count -eq 0 -or (@($extensions).Count -eq 1 -and $Report.Contains($settings.taskName))
+}
+
+function Get-ApplyTrustee {
+    # Everyone the GPO applies to now, except the group from the package.
+    @(Get-GPPermission -Name $name -Domain $domain -All | Where-Object { $_.Permission -eq 'GpoApply' } | ForEach-Object { $_.Trustee })
 }
 
 function Get-ComputerCount([string] $Ou) {
@@ -78,6 +83,14 @@ if ($gpo -and -not (Test-OwnGpo (Get-GPOReport -Name $name -Domain $domain -Repo
     throw "Er bestaat al een GPO '$name' met andere instellingen. Importeren zou die wissen. Kies in de app een andere naam of hernoem de bestaande GPO."
 }
 
+# Import-GPO leaves the security filter alone. After a pilot the production package would still reach the pilot group only.
+$everyone = 'S-1-5-11'
+$widen = $false
+if ($gpo -and -not $settings.filterGroup) {
+    $limitedTo = @(Get-ApplyTrustee)
+    $widen = @($limitedTo | Where-Object { $_.Sid.Value -eq $everyone }).Count -eq 0
+}
+
 #endregion
 
 Write-Host ''
@@ -85,6 +98,7 @@ Write-Host "GPO '$name' in $domain voor $($settings.customer)"
 if ($shareText) { Write-Step $shareText }
 Write-Step $(if ($gpo) { 'De GPO bestaat al en wordt bijgewerkt.' } else { 'De GPO wordt nieuw gemaakt.' })
 Write-Step $(if ($settings.filterGroup) { "Alleen computers in de groep '$($settings.filterGroup)' passen hem toe. Alle andere computers houden leesrecht." } else { 'Geldt voor alle computers in de gekoppelde OU.' })
+if ($widen) { Write-Step "Nu geldt hij alleen voor: $(@($limitedTo | ForEach-Object { $_.Name }) -join ', '). Dat filter gaat weg, na uw bevestiging." }
 Write-Step $(if ($LinkTo) { "Daarna koppelen aan $LinkTo, na uw bevestiging." } else { 'Wordt niet gekoppeld. De GPO is dus nog nergens actief.' })
 Write-Host ''
 
@@ -100,6 +114,17 @@ if ($settings.filterGroup -and $PSCmdlet.ShouldProcess($name, "Beveiligingsfilte
     $null = Set-GPPermission -Name $name -Domain $domain -TargetName $settings.filterGroup -TargetType Group -PermissionLevel GpoApply
     $null = Set-GPPermission -Name $name -Domain $domain -TargetName $authenticated -TargetType Group -PermissionLevel GpoRead -Replace
     Write-Step "Filter ingesteld op '$($settings.filterGroup)'."
+    $others = @(Get-ApplyTrustee | Where-Object { $_.Sid.Value -ne $everyone -and $_.Name -ne $settings.filterGroup.Split('\')[-1] })
+    if ($others.Count -gt 0) { Write-Warning "De GPO geldt ook nog voor $(@($others | ForEach-Object { $_.Name }) -join ', '). Is dat niet de bedoeling, haal die dan weg bij Beveiligingsfilter in Groepsbeleidsbeheer." }
+}
+
+if ($widen -and $PSCmdlet.ShouldProcess($name, 'Filter weghalen, zodat alle computers in de gekoppelde OU meedoen')) {
+    if ($Force -or $PSCmdlet.ShouldContinue('De GPO gaat dan gelden voor alle computers in elke OU waaraan hij is gekoppeld.', "Filter van '$name' weghalen")) {
+        $authenticated = (New-Object Security.Principal.SecurityIdentifier $everyone).Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
+        $null = Set-GPPermission -Name $name -Domain $domain -TargetName $authenticated -TargetType Group -PermissionLevel GpoApply
+        Write-Step 'Filter weggehaald: de GPO geldt voor alle computers in de gekoppelde OU.'
+    }
+    else { Write-Step 'Het filter is gebleven. Alleen de genoemde groepen passen de GPO toe.' }
 }
 
 if (-not $WhatIfPreference) {

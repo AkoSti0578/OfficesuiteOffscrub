@@ -138,16 +138,16 @@ Describe 'Client' {
 
     Context 'Removal never starts before the new Office is ready' {
         It 'does not remove anything when <Name>' -ForEach @(
-            @{ Name = 'share and CDN are both unreachable'; With = @{ ShareOnline = $false; CdnOnline = $false }; Source = 'shareThenCdn' }
-            @{ Name = 'only the CDN is allowed and it is down'; With = @{ CdnOnline = $false }; Source = 'cdn' }
-            @{ Name = 'the CDN files have no valid signature'; With = @{ SignatureValid = $false }; Source = 'cdn' }
+            @{ Name = 'share and CDN are both unreachable'; With = @{ ShareOnline = $false; CdnOnline = $false }; Source = 'shareThenCdn'; Status = 'waiting'; Attempts = 0 }
+            @{ Name = 'only the CDN is allowed and it is down'; With = @{ CdnOnline = $false }; Source = 'cdn'; Status = 'waiting'; Attempts = 0 }
+            @{ Name = 'the CDN files have no valid signature'; With = @{ SignatureValid = $false }; Source = 'cdn'; Status = 'failed'; Attempts = 5 }
         ) {
             $null = New-TestMachine -Msi (New-Office2010) -With $With
             $package = New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Install @{ source = $Source })
             $state = Invoke-ClientUntilDone $package
-            $state.status | Should -Be 'failed'
+            $state.status | Should -Be $Status
             $state.removalStarted | Should -BeFalse
-            $state.attempts | Should -Be 5
+            $state.attempts | Should -Be $Attempts
             Get-CommandIndex 'cscript|GetHelpCmd|msiexec|/configure' | Should -Be -1
             @($Machine.Msi).Count | Should -BeGreaterThan 0
         }
@@ -334,6 +334,14 @@ Describe 'Client' {
             $Machine.TaskRemoved | Should -BeTrue
         }
 
+        It 'writes to a second file when the first one belongs to an earlier computer account' {
+            $null = New-TestMachine -Msi (New-Office2010)
+            $package = New-TestPackage -Folder $dir/a
+            Mock -ModuleName YSOfficeMigrator Copy-Item { throw [UnauthorizedAccessException]'Toegang geweigerd' } -ParameterFilter { $Destination -match 'PC-TEST01\.json$' -and $Destination -match 'log' }
+            (Invoke-ClientRun $package).statusSent | Should -BeTrue
+            (Get-Content (Join-Path $package.Log 'PC-TEST01.2.json') -Raw | ConvertFrom-Json).state | Should -Be 'Completed'
+        }
+
         It 'ignores the emergency brake once the removal has started' {
             $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenSetup = 1 }
             $package = New-TestPackage -Folder $dir/a
@@ -350,6 +358,38 @@ Describe 'Client' {
             $state.message | Should -Match 'Office 2010 kon niet verwijderd worden'
             $state.removalRounds | Should -Be 3
             $Machine.ClickToRun.Count | Should -Be 1
+        }
+
+        It 'does not wait forever for another installation that hangs' {
+            $null = New-TestMachine -Msi (New-Office2010)
+            $Machine.BeforeCommand = { param($tool) if ($tool -eq 'cscript.exe') { $global:Machine.InstallerBusy = $true } }
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+            $state.status | Should -Be 'completed'
+            $state.installerWaits | Should -Be 13
+            @($state.timeline | Where-Object { $_.message -match 'blijft al een uur hangen' }).Count | Should -Be 1
+        }
+
+        It 'reaches the installation when an unexpected error keeps coming back after the removal' {
+            $null = New-TestMachine -Msi (New-Office2010)
+            $Machine.BeforeCommand = { param($tool) if ($tool -eq 'cscript.exe') { $global:Machine.InventoryBroken = 3 } }
+            $package = New-TestPackage -Folder $dir/a
+            $state = Invoke-ClientRun $package
+            $state.status | Should -Be 'critical'
+            $state = Invoke-ClientUntilDone $package
+            $state.status | Should -Be 'completed'
+            $Machine.ClickToRun.Count | Should -Be 1
+        }
+
+        It 'keeps the computer awake from the removal on, not before' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ Users = @($user) }
+            $Machine.Answers.Enqueue(11)
+            $package = New-TestPackage -Folder $dir/a
+            $null = Invoke-ClientRun $package
+            Should -Invoke -ModuleName YSOfficeMigrator Set-YSStayAwake -Times 0 -Exactly
+            $Machine.Users = @(); $Machine.Now = $Machine.Now.AddHours(5)
+            (Invoke-ClientRun $package).status | Should -Be 'completed'
+            Should -Invoke -ModuleName YSOfficeMigrator Set-YSStayAwake -ParameterFilter { $Awake }
+            Should -Invoke -ModuleName YSOfficeMigrator Set-YSStayAwake -ParameterFilter { -not $Awake }
         }
 
         It 'stops when removing alone does not work' {
@@ -483,6 +523,56 @@ Describe 'Client' {
             $state.lastError.code | Should -Be 'DISK'
             # 15 minutes, 1 hour, 4 hours and 12 hours between the attempts.
             ($Machine.Now - $start).TotalHours | Should -BeGreaterThan 17
+        }
+
+        It 'does not call a laptop failed that is away for two weeks' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ CdnOnline = $false }
+            $package = New-TestPackage -Folder $dir/a
+            $Machine.ShareOnline = $false
+            foreach ($day in 1..14) {
+                $state = Invoke-ClientRun $package
+                $state.status | Should -Be 'waiting'
+                $Machine.Now = $Machine.Now.AddDays(1)
+            }
+            $state.attempts | Should -Be 0
+            $state.message | Should -Match 'Geen verbinding'
+            $Machine.ShareOnline = $true
+            (Invoke-ClientUntilDone $package).status | Should -Be 'completed'
+        }
+
+        It 'counts attempts when the source is reachable but not complete' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ CdnOnline = $false }
+            $package = New-TestPackage -Folder $dir/a
+            Get-ChildItem (Join-Path $package.Share 'ODT/Office') -Recurse -File | Select-Object -Last 1 | Remove-Item
+            $state = Invoke-ClientRun $package
+            $state.attempts | Should -Be 1
+            $state.lastError.code | Should -Be 'SOURCE'
+        }
+
+        It 'skips a machine without Office only when that was chosen' {
+            $null = New-TestMachine
+            $state = Invoke-ClientRun (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Install @{ onlyWhereOffice = $true }))
+            $state.status | Should -Be 'attention'
+            $state.finished | Should -BeTrue
+            $state.message | Should -Match 'geen Office op deze machine'
+            $Machine.Commands | Should -BeNullOrEmpty
+
+            $null = New-TestMachine
+            (Invoke-ClientRun (New-TestPackage -Folder $dir/b)).status | Should -Be 'completed'
+            $Machine.ClickToRun.Count | Should -Be 1
+
+            $null = New-TestMachine -Msi (New-Visio2016)
+            (Invoke-ClientRun (New-TestPackage -Folder $dir/c -Settings (New-TestSettings -Install @{ onlyWhereOffice = $true }))).status | Should -Be 'completed'
+        }
+
+        It 'leaves the last window open for the user and cleans up later' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ WindowOpen = $true }
+            $package = New-TestPackage -Folder $dir/a
+            (Invoke-ClientRun $package).status | Should -Be 'completed'
+            $Machine.TaskRemoved | Should -BeFalse
+            $Machine.Now = $Machine.Now.AddHours(2)
+            $null = Invoke-ClientRun $package
+            $Machine.TaskRemoved | Should -BeTrue
         }
 
         It 'spreads the machines over time' {
