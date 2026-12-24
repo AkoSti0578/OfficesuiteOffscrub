@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "packageId": "44444444-4444-4444-4444-444444444444",
+  "createdUtc": "2026-12-14T09:00:00Z",
+  "generator": {
+    "product": "YS Office Migrator",
+    "version": "1.0.0"
+  },
+  "mode": "production",
+  "brand": {
+    "company": "Yellow Spring",
+    "product": "YS Office Migrator",
+    "slogan": "ICT kan slimmer. Het kan.",
+    "customer": "Jansen & Zoön B.V.",
+    "customerLogo": null
+  },
+  "paths": {
+    "share": "\\\\fs01.ad.jansen-zoon.nl\\Office Migratie & Zoön$",
+    "log": "\\\\fs01.ad.jansen-zoon.nl\\OfficeLog$"
+  },
+  "removal": {
+    "enabled": true,
+    "engine": "auto",
+    "releases": [
+      "appx-office",
+      "c2r-2010",
+      "c2r-2013",
+      "c2r-2016",
+      "c2r-2019",
+      "c2r-2021",
+      "c2r-2024",
+      "c2r-ltsc2021",
+      "c2r-ltsc2024",
+      "c2r-m365-business",
+      "c2r-m365-consumer",
+      "c2r-m365-enterprise",
+      "msi-2003",
+      "msi-2007",
+      "msi-2010",
+      "msi-2013",
+      "msi-2016"
+    ],
+    "families": [
+      "infopath",
+      "languagepack",
+      "lync",
+      "project",
+      "sharepointdesigner",
+      "suite",
+      "visio"
+    ],
+    "cleanReinstall": false
+  },
+  "install": {
+    "enabled": true,
+    "productId": "O365ProPlusRetail",
+    "architecture": 64,
+    "channel": "MonthlyEnterprise",
+    "version": null,
+    "languageMode": "fixed",
+    "languages": [
+      "nl-nl"
+    ],
+    "whereInstalled": [
+      {
+        "family": "visio",
+        "productId": "VisioProRetail"
+      }
+    ],
+    "excludedApps": [
+      "Groove",
+      "Lync",
+      "Publisher"
+    ],
+    "source": "shareThenCdn",
+    "sourceVersion": "16.0.19426.20218",
+    "sourceLanguages": [
+      "nl-nl"
+    ]
+  },
+  "user": {
+    "behaviour": "notify",
+    "title": "Office wordt vernieuwd",
+    "text": "Uw versie van Office wordt vervangen door Microsoft 365. Sla uw werk op en sluit de Office-programma's. Het vernieuwen duurt ongeveer een uur. In die tijd kunt u Word, Excel en Outlook niet gebruiken.",
+    "support": "Bel de servicedesk: 012-3456789",
+    "maxDeferrals": 3,
+    "deferralHours": 4,
+    "deadline": "2026-12-28T10:00:00",
+    "windowStart": "19:00",
+    "windowEnd": "06:00",
+    "windowDays": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
+    "closeAppsCountdownMinutes": 15,
+    "restart": "ifNeeded",
+    "restartCountdownMinutes": 10,
+    "randomDelayMinutes": 60
+  },
+  "client": {
+    "allowServers": false,
+    "allowDomainControllers": false,
+    "allowMultiSessionHosts": false,
+    "requireAcPower": true,
+    "maxAttempts": 5
+  },
+  "engines": {
+    "offScrub": true,
+    "getHelp": true,
+    "getHelpExpiresUtc": "2027-03-01T00:00:00Z"
+  }
+}

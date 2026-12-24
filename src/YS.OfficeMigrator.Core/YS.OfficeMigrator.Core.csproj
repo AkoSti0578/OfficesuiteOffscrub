@@ -4,8 +4,20 @@
     <RootNamespace>YS.OfficeMigrator.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The same file ships with the client scripts, so the app and the clients can never disagree. -->
+    <EmbeddedResource Include="..\YS.OfficeMigrator.Client\Share\client\catalog.json" LogicalName="catalog.json" />
+    <EmbeddedResource Include="..\YS.OfficeMigrator.Client\Gpo\TaskStub.ps1" LogicalName="TaskStub.ps1" />
+    <EmbeddedResource Include="Generators\Templates\*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <AssemblyMetadata Include="YsProductName" Value="$(YsProductName)" />
     <AssemblyMetadata Include="YsCompany" Value="$(YsCompany)" />
     <AssemblyMetadata Include="YsSlogan" Value="$(YsSlogan)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="YS.OfficeMigrator.Core.Tests" />
   </ItemGroup>
 </Project>

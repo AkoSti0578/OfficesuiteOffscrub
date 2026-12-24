@@ -1,0 +1,19 @@
+<Configuration>
+  <Add OfficeClientEdition="32" Channel="Current" Version="16.0.19426.20218" SourcePath="D:\Uitvoer\Jansen &amp; Zoön\1_Share\ODT">
+    <Product ID="O365BusinessRetail">
+      <Language ID="nl-nl" />
+      <Language ID="en-gb" />
+      <Language ID="de-de" />
+    </Product>
+    <Product ID="VisioProRetail">
+      <Language ID="nl-nl" />
+      <Language ID="en-us" />
+      <Language ID="de-de" />
+    </Product>
+    <Product ID="ProjectProRetail">
+      <Language ID="nl-nl" />
+      <Language ID="en-us" />
+      <Language ID="de-de" />
+    </Product>
+  </Add>
+</Configuration>

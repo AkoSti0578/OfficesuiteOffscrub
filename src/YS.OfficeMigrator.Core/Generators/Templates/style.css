@@ -1,0 +1,43 @@
+:root{--paars:#6F2C91;--geel:#F3E04F;--licht:#F3EDF7;--zacht:#E6D8EF;--midden:#8A4FAB;--tekst:#2B1A36;--grijs:#6B6B6B;--paneel:#F2F2F2}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 "Open Sans","Segoe UI",system-ui,sans-serif;color:var(--tekst);background:#fff}
+header{background:var(--paars);color:#fff;padding:40px 24px 36px}
+.wrap{max-width:960px;margin:0 auto}
+header .merk{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px}
+header .merk span{color:var(--geel);font-weight:700;font-size:20px}
+header .merk img{max-height:44px;max-width:220px;background:#fff;border-radius:8px;padding:6px}
+h1{margin:0 0 6px;font-size:32px;line-height:1.25}
+header p{margin:0;color:var(--zacht)}
+main{padding:32px 24px 56px}
+h2{color:var(--paars);font-size:22px;margin:44px 0 12px}
+h3{font-size:17px;margin:24px 0 8px}
+a{color:var(--paars)}
+table{width:100%;border-collapse:collapse;margin:12px 0}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--zacht);vertical-align:top;overflow-wrap:anywhere}
+th{color:var(--grijs);font-weight:600}
+table.kv th{width:240px}
+thead th{background:var(--licht);color:var(--tekst)}
+.stap{display:grid;grid-template-columns:44px 1fr;gap:16px;background:var(--licht);border-radius:12px;padding:20px 22px;margin:14px 0}
+.stap>b{width:40px;height:40px;border-radius:50%;background:var(--geel);color:var(--tekst);display:grid;place-items:center;font-size:18px}
+.stap h3{margin:4px 0 6px}
+.stap p{margin:6px 0}
+pre{position:relative;background:var(--tekst);color:#fff;border-radius:8px;padding:14px 16px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 "Cascadia Mono",Consolas,monospace}
+code{font-family:"Cascadia Mono",Consolas,monospace;font-size:.92em;background:var(--licht);padding:1px 5px;border-radius:4px}
+.stap code{background:#fff}
+.let{border-left:5px solid var(--geel);background:#FFFCE5;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.let b{display:block}
+.tegels{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+.tegel{background:var(--licht);border-radius:12px;padding:16px 18px}
+.tegel strong{display:block;font-size:30px;line-height:1.2;color:var(--paars)}
+.tegel.rood{background:#FBE9EA}.tegel.rood strong{color:#A3182B}
+.balk{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--paneel);margin:14px 0 6px}
+.balk span{display:block;border-right:2px solid #fff}
+.balk span:last-child{border-right:0}
+.stip{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--grijs);font-size:14px}
+.grijs{color:var(--grijs)}
+footer{border-top:1px solid var(--zacht);padding:20px 24px;color:var(--grijs)}
+footer b{color:var(--paars)}
+@media (max-width:640px){.stap{grid-template-columns:1fr}table.kv th{width:auto}h1{font-size:26px}}
+@media print{header{-webkit-print-color-adjust:exact;print-color-adjust:exact}.stap,.tegel,.balk span,.stip,thead th{-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid}tr{break-inside:avoid}}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "packageId": "44444444-4444-4444-4444-444444444444",
+  "createdUtc": "2026-12-14T09:00:00Z",
+  "files": [
+    {
+      "path": "client\\catalog.json",
+      "size": 11,
+      "sha256": "13F991AD51C8BEF6AF6EE93525B771933B54AB93BF787A3E9E7D7AD8A3FE1554",
+      "group": "core"
+    },
+    {
+      "path": "ODT\\Office\\Data\\v64.cab",
+      "size": 4,
+      "sha256": "AAC6544421EED64632CAADFB2018539328B283B30CACBCC23266635FF0E9CB56",
+      "group": "source"
+    },
+    {
+      "path": "ODT\\setup.exe",
+      "size": 3,
+      "sha256": "8197AD0F414B26018AA6F3C9D5D66EE83CDF128992525DD0DE8399596473BB13",
+      "group": "odt"
+    },
+    {
+      "path": "OffScrub\\OffScrub10.vbs",
+      "size": 3,
+      "sha256": "09CF595E48ECE28EFF15EBD2BB165EA6E785F2F7EBB91D3593D8817D6A609E5E",
+      "group": "offscrub"
+    },
+    {
+      "path": "settings.json",
+      "size": 2,
+      "sha256": "44136FA355B3678A1146AD16F7E8649E94FB4FC21FE77E8310C060F61CAAFF8A",
+      "group": "core"
+    }
+  ]
+}

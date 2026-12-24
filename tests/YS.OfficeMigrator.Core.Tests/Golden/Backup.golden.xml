@@ -1,0 +1,23 @@
+<GroupPolicyBackupScheme xmlns:bkp="http://www.microsoft.com/GroupPolicy/GPOOperations" xmlns="http://www.microsoft.com/GroupPolicy/GPOOperations" bkp:version="2.0" bkp:type="GroupPolicyBackupTemplate">
+  <GroupPolicyObject>
+    <SecurityGroups />
+    <FilePaths />
+    <GroupPolicyCoreSettings>
+      <ID><![CDATA[{22222222-2222-2222-2222-222222222222}]]></ID>
+      <Domain><![CDATA[ad.jansen-zoon.nl]]></Domain>
+      <SecurityDescriptor />
+      <DisplayName><![CDATA[YS - Office migratie & test]]></DisplayName>
+      <Options><![CDATA[1]]></Options>
+      <UserVersionNumber><![CDATA[0]]></UserVersionNumber>
+      <MachineVersionNumber><![CDATA[65537]]></MachineVersionNumber>
+      <MachineExtensionGuids><![CDATA[[{00000000-0000-0000-0000-000000000000}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}][{AADCED64-746C-4633-A97C-D61349046527}{CAB54552-DEEA-4691-817E-ED4A4D1AFC72}]]]></MachineExtensionGuids>
+      <UserExtensionGuids />
+      <WMIFilter />
+    </GroupPolicyCoreSettings>
+    <GroupPolicyExtension bkp:ID="{F15C46CD-82A0-4C2D-A210-5D0D3182A418}" bkp:DescName="Unknown Extension">
+      <FSObjectDir bkp:Path="%GPO_MACH_FSPATH%\Preferences" bkp:SourceExpandedPath="\\ad.jansen-zoon.nl\sysvol\ad.jansen-zoon.nl\Policies\{22222222-2222-2222-2222-222222222222}\Machine\Preferences" bkp:Location="DomainSysvol\GPO\Machine\Preferences" />
+      <FSObjectDir bkp:Path="%GPO_MACH_FSPATH%\Preferences\ScheduledTasks" bkp:SourceExpandedPath="\\ad.jansen-zoon.nl\sysvol\ad.jansen-zoon.nl\Policies\{22222222-2222-2222-2222-222222222222}\Machine\Preferences\ScheduledTasks" bkp:Location="DomainSysvol\GPO\Machine\Preferences\ScheduledTasks" />
+      <FSObjectFile bkp:Path="%GPO_MACH_FSPATH%\Preferences\ScheduledTasks\ScheduledTasks.xml" bkp:SourceExpandedPath="\\ad.jansen-zoon.nl\sysvol\ad.jansen-zoon.nl\Policies\{22222222-2222-2222-2222-222222222222}\Machine\Preferences\ScheduledTasks\ScheduledTasks.xml" bkp:Location="DomainSysvol\GPO\Machine\Preferences\ScheduledTasks\ScheduledTasks.xml" />
+    </GroupPolicyExtension>
+  </GroupPolicyObject>
+</GroupPolicyBackupScheme>

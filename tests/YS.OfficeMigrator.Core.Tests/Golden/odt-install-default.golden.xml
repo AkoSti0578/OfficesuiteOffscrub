@@ -1,0 +1,18 @@
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="MonthlyEnterprise" AllowCdnFallback="TRUE">
+    <Product ID="O365ProPlusRetail">
+      <Language ID="nl-nl" />
+      <ExcludeApp ID="Groove" />
+      <ExcludeApp ID="Lync" />
+      <ExcludeApp ID="Publisher" />
+    </Product>
+  </Add>
+  <Property Name="SharedComputerLicensing" Value="0" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
+  <Updates Enabled="TRUE" Channel="MonthlyEnterprise" />
+  <RemoveMSI>
+    <IgnoreProduct ID="AccessRT" />
+    <IgnoreProduct ID="AceRedist" />
+  </RemoveMSI>
+  <Display Level="None" AcceptEULA="TRUE" />
+</Configuration>

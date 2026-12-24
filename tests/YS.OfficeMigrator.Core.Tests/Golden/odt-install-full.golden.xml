@@ -1,0 +1,32 @@
+<Configuration>
+  <Add OfficeClientEdition="32" Channel="Current" Version="16.0.19426.20218">
+    <Product ID="O365BusinessRetail">
+      <Language ID="MatchOS" Fallback="nl-nl" />
+      <Language ID="en-gb" />
+      <ExcludeApp ID="Groove" />
+      <ExcludeApp ID="Lync" />
+      <ExcludeApp ID="Publisher" />
+    </Product>
+    <Product ID="VisioProRetail">
+      <Language ID="MatchOS" Fallback="nl-nl" />
+      <Language ID="en-us" />
+      <ExcludeApp ID="Groove" />
+      <ExcludeApp ID="Lync" />
+      <ExcludeApp ID="Publisher" />
+    </Product>
+  </Add>
+  <Property Name="SharedComputerLicensing" Value="1" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
+  <Property Name="TenantAssociationKey" Value="abc123==" />
+  <Updates Enabled="FALSE" />
+  <RemoveMSI>
+    <IgnoreProduct ID="InfoPath" />
+    <IgnoreProduct ID="InfoPathR" />
+    <IgnoreProduct ID="AccessRT" />
+  </RemoveMSI>
+  <Property Name="PinIconsToTaskbar" Value="TRUE" />
+  <AppSettings>
+    <Setup Name="Company" Value="Jansen &amp; Zoön" />
+  </AppSettings>
+  <Display Level="None" AcceptEULA="TRUE" />
+</Configuration>
