@@ -1,0 +1,36 @@
+name: Microsoft downloads
+
+# Checks with the code of the app whether the Office Deployment Tool and Get Help can still be fetched, are still signed
+# by Microsoft, and still work as described in docs/BRONNEN.md. Nothing of Office is installed or removed. A failure
+# never blocks a build. GitHub only runs the schedule on the default branch.
+on:
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/microsoft-downloads.yml
+      - src/YS.OfficeMigrator.App/Services/MicrosoftDownloads.cs
+      - src/YS.OfficeMigrator.App/Services/Authenticode.cs
+      - tests/YS.OfficeMigrator.App.Tests/DownloadTests.cs
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  downloads:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Download and check the signatures
+        run: dotnet run --project tests/YS.OfficeMigrator.App.Tests -c Release -- -explicit only -diagnostics

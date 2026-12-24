@@ -18,8 +18,9 @@ public sealed record GpoRequest(
     DateTime CreatedUtc);
 
 /// <summary>
-/// Generates the scheduled task preference and wraps it in a GPO backup for Import-GPO. Values and structure are
-/// recorded in docs/BRONNEN.md; tools/Export-GpoReference.ps1 makes a real backup to compare with.
+/// Generates the scheduled task preference and wraps it in a GPO backup for Import-GPO. The structure is the same as in
+/// the backups of Microsoft's own security baselines (docs/BRONNEN.md); tools/Export-GpoReference.ps1 makes a real
+/// backup of a scheduled task to compare with.
 /// </summary>
 public static class GpoGenerator
 {
@@ -34,6 +35,16 @@ public static class GpoGenerator
     private const string System = @"NT AUTHORITY\System";
     private static readonly XNamespace Bkp = "http://www.microsoft.com/GroupPolicy/GPOOperations";
     private static readonly XNamespace Mfst = "http://www.microsoft.com/GroupPolicy/GPOOperations/Manifest";
+
+    /// <summary>
+    /// The default permissions of a GPO, without the groups of a domain: authenticated users read and apply, SYSTEM and
+    /// the creator have full control. Import-GPO does not copy permissions, but every real backup contains them.
+    /// </summary>
+    public const string SecurityDescriptor =
+        "01 00 04 9c 00 00 00 00 00 00 00 00 00 00 00 00 14 00 00 00 04 00 80 00 05 00 00 00 " +
+        "05 02 28 00 00 01 00 00 01 00 00 00 8f fd ac ed b3 ff d1 11 b4 1d 00 a0 c9 68 f9 39 01 01 00 00 00 00 00 05 0b 00 00 00 " +
+        "00 02 14 00 94 00 02 00 01 01 00 00 00 00 00 05 09 00 00 00 00 02 14 00 94 00 02 00 01 01 00 00 00 00 00 05 0b 00 00 00 " +
+        "00 02 14 00 ff 00 0f 00 01 01 00 00 00 00 00 05 12 00 00 00 00 0a 14 00 ff 00 0f 00 01 01 00 00 00 00 00 03 00 00 00 00";
 
     /// <summary>
     /// "Apply once" is left out on purpose: the task runs again at every policy refresh, which is the retry for laptops
@@ -141,7 +152,7 @@ public static class GpoGenerator
                     new XElement(Bkp + "GroupPolicyCoreSettings",
                         CData("ID", Braces(r.GpoId)),
                         CData("Domain", r.DomainFqdn),
-                        new XElement(Bkp + "SecurityDescriptor"),
+                        new XElement(Bkp + "SecurityDescriptor", SecurityDescriptor),
                         CData("DisplayName", r.GpoName),
                         CData("Options", "1"),
                         CData("UserVersionNumber", "0"),
@@ -188,6 +199,7 @@ public static class GpoGenerator
         {
             Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             Indent = false,
+            OmitXmlDeclaration = document.Declaration is null,
         });
         document.Save(writer);
     }

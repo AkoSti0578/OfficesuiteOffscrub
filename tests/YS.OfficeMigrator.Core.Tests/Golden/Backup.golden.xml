@@ -5,7 +5,7 @@
     <GroupPolicyCoreSettings>
       <ID><![CDATA[{22222222-2222-2222-2222-222222222222}]]></ID>
       <Domain><![CDATA[ad.jansen-zoon.nl]]></Domain>
-      <SecurityDescriptor />
+      <SecurityDescriptor>01 00 04 9c 00 00 00 00 00 00 00 00 00 00 00 00 14 00 00 00 04 00 80 00 05 00 00 00 05 02 28 00 00 01 00 00 01 00 00 00 8f fd ac ed b3 ff d1 11 b4 1d 00 a0 c9 68 f9 39 01 01 00 00 00 00 00 05 0b 00 00 00 00 02 14 00 94 00 02 00 01 01 00 00 00 00 00 05 09 00 00 00 00 02 14 00 94 00 02 00 01 01 00 00 00 00 00 05 0b 00 00 00 00 02 14 00 ff 00 0f 00 01 01 00 00 00 00 00 05 12 00 00 00 00 0a 14 00 ff 00 0f 00 01 01 00 00 00 00 00 03 00 00 00 00</SecurityDescriptor>
       <DisplayName><![CDATA[YS - Office migratie & test]]></DisplayName>
       <Options><![CDATA[1]]></Options>
       <UserVersionNumber><![CDATA[0]]></UserVersionNumber>
