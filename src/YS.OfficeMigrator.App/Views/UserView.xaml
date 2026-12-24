@@ -1,0 +1,111 @@
+<UserControl x:Class="YS.OfficeMigrator.App.Views.UserView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:YS.OfficeMigrator.App.Ui"
+             xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels"
+             xmlns:m="clr-namespace:YS.OfficeMigrator.Core.Models;assembly=YS.OfficeMigrator.Core"
+             xmlns:core="clr-namespace:YS.OfficeMigrator.Core;assembly=YS.OfficeMigrator.Core">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Time"><TextBlock Text="{Binding StringFormat=HH:mm}" /></DataTemplate>
+  </UserControl.Resources>
+  <ui:PageFrame Title="{Binding Main.Current.Heading}" Intro="{Binding Main.Current.Intro}">
+    <StackPanel>
+      <UniformGrid Columns="3" Margin="0,0,-12,4">
+        <RadioButton Style="{StaticResource ChoiceCard}" Content="Melden en laten kiezen" GroupName="Behaviour" ui:Field.Hint="De gebruiker krijgt een melding en mag uitstellen tot de uiterste datum." IsChecked="{Binding Profile.User.Behaviour, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:UserBehaviour.Notify}}" />
+        <RadioButton Style="{StaticResource ChoiceCard}" Content="Als niemand is aangemeld" GroupName="Behaviour" ui:Field.Hint="Wacht op een moment zonder gebruiker, bijvoorbeeld na werktijd." IsChecked="{Binding Profile.User.Behaviour, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:UserBehaviour.NoUser}}" />
+        <RadioButton Style="{StaticResource ChoiceCard}" Content="Binnen een tijdvenster" GroupName="Behaviour" ui:Field.Hint="Alleen op de dagen en uren die u kiest." IsChecked="{Binding Profile.User.Behaviour, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:UserBehaviour.TimeWindow}}" />
+      </UniformGrid>
+
+      <Border Style="{StaticResource Card}" Visibility="{Binding Profile.User.Behaviour, Converter={x:Static ui:Convert.VisibleWhen}, ConverterParameter={x:Static m:UserBehaviour.TimeWindow}}">
+        <StackPanel>
+          <TextBlock Text="Tijdvenster" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+          <ui:Field Codes="user.window*" HintText="{Binding WindowText}" Margin="0">
+            <WrapPanel>
+              <ItemsControl ItemsSource="{Binding Days}" Focusable="False" Margin="0,0,20,6">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate><CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" Margin="0,0,14,0" /></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="van" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox Width="100" ItemsSource="{Binding Times}" SelectedItem="{Binding WindowStart}" ItemTemplate="{StaticResource Time}" AutomationProperties.Name="Begin van het tijdvenster" />
+                <TextBlock Text="tot" VerticalAlignment="Center" Margin="10,0,8,0" />
+                <ComboBox Width="100" ItemsSource="{Binding Times}" SelectedItem="{Binding WindowEnd}" ItemTemplate="{StaticResource Time}" AutomationProperties.Name="Einde van het tijdvenster" />
+              </StackPanel>
+            </WrapPanel>
+          </ui:Field>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="Melding" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+            <ui:Field Label="Titel" Codes="user.message"><TextBox Text="{Binding Profile.User.MessageTitle, UpdateSourceTrigger=PropertyChanged}" /></ui:Field>
+            <ui:Field Label="Tekst" Codes="user.message.length"><TextBox Style="{StaticResource MultiLine}" Height="130" Text="{Binding Profile.User.MessageText, UpdateSourceTrigger=PropertyChanged}" /></ui:Field>
+            <ui:Field Label="Hulp nodig? (optioneel)" Margin="0"><TextBox Text="{Binding Profile.User.SupportText, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="Bel de servicedesk: 012-3456789" /></ui:Field>
+          </StackPanel>
+          <!-- Live example of what the user sees -->
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="Zo ziet de gebruiker het" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+            <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" ClipToBounds="True" AutomationProperties.Name="Voorbeeld van de melding" IsHitTestVisible="False">
+              <StackPanel>
+                <Border Background="{StaticResource Purple}" CornerRadius="9,9,0,0" Padding="18,13">
+                  <StackPanel><TextBlock Text="{Binding Profile.Project.CustomerName, TargetNullValue=Klantnaam}" Foreground="{StaticResource Yellow}" FontWeight="Bold" FontSize="12.5" /><TextBlock Text="{Binding Profile.User.MessageTitle}" Foreground="White" FontSize="18" FontWeight="SemiBold" /></StackPanel>
+                </Border>
+                <StackPanel Margin="18,14,18,16">
+                  <TextBlock Text="{Binding Profile.User.MessageText}" FontSize="12.5" MaxHeight="150" TextTrimming="WordEllipsis" />
+                  <TextBlock Text="{Binding DeadlineText, StringFormat=Uiterlijk {0} gebeurt het vanzelf.}" FontSize="12.5" Margin="0,8,0,0" FontWeight="SemiBold" Visibility="{Binding DeadlineText, Converter={x:Static ui:Convert.Visible}}" />
+                  <TextBlock Text="{Binding Profile.User.SupportText}" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding Profile.User.SupportText, Converter={x:Static ui:Convert.Visible}}" />
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                    <Border BorderBrush="{StaticResource PurpleMid}" BorderThickness="1" CornerRadius="6" Padding="14,6" Margin="0,0,8,0"><TextBlock Text="Later" Foreground="{StaticResource Purple}" FontSize="12.5" /></Border>
+                    <Border Background="{StaticResource Yellow}" CornerRadius="6" Padding="14,6"><TextBlock Text="Nu vernieuwen" Foreground="{StaticResource Ink}" FontWeight="SemiBold" FontSize="12.5" /></Border>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Uitstellen" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+          <Grid Visibility="{Binding Profile.User.Behaviour, Converter={x:Static ui:Convert.VisibleWhen}, ConverterParameter={x:Static m:UserBehaviour.Notify}}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <ui:Field Label="Hoe vaak mag de gebruiker uitstellen?" Codes="user.deferrals"><ui:NumberBox Value="{Binding Profile.User.MaxDeferrals}" Maximum="50" /></ui:Field>
+            <ui:Field Grid.Column="2" Label="Uren tot de volgende melding" Codes="user.deferralhours"><ui:NumberBox Value="{Binding Profile.User.DeferralHours}" Minimum="1" Maximum="72" /></ui:Field>
+          </Grid>
+          <ui:Field Label="Uiterste datum" HintText="Daarna telt een klok af en worden Office-programma's gesloten, ook als er nog werk openstaat. Vóór die datum gebeurt dat nooit." Codes="user.deadline*" Margin="0">
+            <StackPanel Orientation="Horizontal">
+              <DatePicker SelectedDate="{Binding DeadlineDate}" AutomationProperties.Name="Uiterste datum" />
+              <ComboBox Width="100" Margin="10,0,0,0" ItemsSource="{Binding Times}" SelectedItem="{Binding DeadlineTime}" ItemTemplate="{StaticResource Time}" AutomationProperties.Name="Tijd van de uiterste datum" IsEnabled="{Binding DeadlineDate, Converter={x:Static ui:Convert.IsPresent}}" />
+              <Button Content="Voorstel" Margin="10,0,0,0" Command="{Binding SuggestDeadlineCommand}" ToolTip="Een doordeweekse middag over twee weken" />
+              <Button Style="{StaticResource Link}" Content="Geen" Margin="10,0,0,0" Command="{Binding ClearDeadlineCommand}" />
+            </StackPanel>
+          </ui:Field>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Sluiten, herstarten en spreiden" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <ui:Field Label="Minuten om werk op te slaan" HintText="Aftelklok na de uiterste datum." Codes="user.close*"><ui:NumberBox Value="{Binding Profile.User.CloseAppsCountdownMinutes}" Minimum="1" Maximum="240" Step="5" /></ui:Field>
+            <ui:Field Grid.Column="2" Label="Spreiding in minuten" HintText="Elke machine start op een willekeurig moment, zodat de share niet overbelast raakt." Codes="user.delay*"><ui:NumberBox Value="{Binding Profile.User.RandomDelayMinutes}" Maximum="720" Step="15" /></ui:Field>
+            <ui:Field Grid.Row="1" Label="Computer opnieuw opstarten" Codes="user.restart.never" Margin="0">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segment}" Content="Als het nodig is" GroupName="Restart" IsChecked="{Binding Profile.User.Restart, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RestartMode.IfNeeded}}" />
+                <RadioButton Style="{StaticResource Segment}" Content="Altijd" GroupName="Restart" IsChecked="{Binding Profile.User.Restart, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RestartMode.Always}}" />
+                <RadioButton Style="{StaticResource Segment}" Content="Nooit" GroupName="Restart" IsChecked="{Binding Profile.User.Restart, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RestartMode.Never}}" />
+              </StackPanel>
+            </ui:Field>
+            <ui:Field Grid.Row="1" Grid.Column="2" Label="Aftellen vóór een herstart (minuten)" Codes="user.restart.countdown" Margin="0"><ui:NumberBox Value="{Binding Profile.User.RestartCountdownMinutes}" Minimum="1" Maximum="240" Step="5" /></ui:Field>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ui:PageFrame>
+</UserControl>

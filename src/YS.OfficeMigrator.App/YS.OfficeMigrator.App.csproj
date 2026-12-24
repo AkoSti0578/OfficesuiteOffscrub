@@ -16,11 +16,15 @@
     <ProjectReference Include="..\YS.OfficeMigrator.Core\YS.OfficeMigrator.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="YS.OfficeMigrator.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <!-- Optional customer-supplied logo. The app falls back to the text wordmark when it is missing. -->
     <Resource Include="..\..\assets\logo.png" Link="Assets\logo.png" Condition="Exists('..\..\assets\logo.png')" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Tools\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Everything that ends up in a generated package travels with the app as loose, inspectable files. -->
     <Content Include="..\YS.OfficeMigrator.Client\**\*" Exclude="..\YS.OfficeMigrator.Client\**\*.md"
              Link="Payload\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -1,0 +1,76 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:YS.OfficeMigrator.App.Ui"
+                    xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="Theme.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <!-- An error, warning or remark with its solution. Colour is never the only signal: the icon and the text say the same. -->
+  <DataTemplate x:Key="IssueCard" DataType="{x:Type vm:IssueItem}">
+    <Border x:Name="Frame" CornerRadius="8" Padding="12,10" Margin="0,0,0,8" Background="{StaticResource RedTint}" BorderThickness="1" BorderBrush="#EBC5CB">
+      <DockPanel>
+        <ui:Icon x:Name="Mark" DockPanel.Dock="Left" Data="{StaticResource IconError}" Foreground="{StaticResource Red}" VerticalAlignment="Top" Margin="0,1,9,0" />
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" />
+          <TextBlock x:Name="Detail" Text="{Binding Detail}" FontSize="12.5" Margin="0,3,0,0" Visibility="{Binding Detail, Converter={x:Static ui:Convert.Visible}}" />
+          <WrapPanel Margin="-4,4,0,0">
+            <Button Style="{StaticResource Link}" FontSize="12.5" Content="{Binding FixLabel}" Command="{Binding ApplyFix}" Margin="0,0,8,0" Visibility="{Binding HasFix, Converter={x:Static ui:Convert.Visible}}" />
+            <Button Style="{StaticResource Link}" FontSize="12.5" FontWeight="Normal" Content="{Binding GoToText}" Command="{Binding GoTo}" Visibility="{Binding IsElsewhere, Converter={x:Static ui:Convert.Visible}}" />
+          </WrapPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Severity}" Value="Warning">
+        <Setter TargetName="Frame" Property="Background" Value="{StaticResource AmberTint}" /><Setter TargetName="Frame" Property="BorderBrush" Value="#EBD9A5" />
+        <Setter TargetName="Mark" Property="Data" Value="{StaticResource IconWarning}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource Amber}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Severity}" Value="Info">
+        <Setter TargetName="Frame" Property="Background" Value="White" /><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Line}" />
+        <Setter TargetName="Mark" Property="Data" Value="{StaticResource IconInfo}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource PurpleMid}" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <!-- Result of a check on the share -->
+  <DataTemplate x:Key="CheckRow">
+    <DockPanel Margin="0,0,0,10">
+      <ui:Icon x:Name="Mark" DockPanel.Dock="Left" Data="{StaticResource IconCheck}" Foreground="{StaticResource Green}" VerticalAlignment="Top" Margin="0,1,10,0" />
+      <StackPanel>
+        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Visibility="{Binding Detail, Converter={x:Static ui:Convert.Visible}}" />
+      </StackPanel>
+    </DockPanel>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Level}" Value="Info"><Setter TargetName="Mark" Property="Data" Value="{StaticResource IconInfo}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource PurpleMid}" /></DataTrigger>
+      <DataTrigger Binding="{Binding Level}" Value="Warning"><Setter TargetName="Mark" Property="Data" Value="{StaticResource IconWarning}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource Amber}" /></DataTrigger>
+      <DataTrigger Binding="{Binding Level}" Value="Error"><Setter TargetName="Mark" Property="Data" Value="{StaticResource IconError}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource Red}" /></DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <!-- A choice from a list as a card -->
+  <DataTemplate x:Key="ChoiceName"><TextBlock Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /></DataTemplate>
+
+  <!-- Progress, cancel, error and solution of a long task -->
+  <DataTemplate DataType="{x:Type vm:WorkItem}">
+    <StackPanel>
+      <StackPanel Visibility="{Binding IsRunning, Converter={x:Static ui:Convert.Visible}}">
+        <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="_Annuleren" Command="{Binding CancelCommand}" />
+          <TextBlock Text="{Binding Message}" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsUnknown}" AutomationProperties.Name="Voortgang" />
+      </StackPanel>
+      <Border Background="{StaticResource RedTint}" BorderBrush="#EBC5CB" BorderThickness="1" CornerRadius="8" Padding="14,12" Visibility="{Binding Error, Converter={x:Static ui:Convert.Visible}}">
+        <DockPanel>
+          <ui:Icon DockPanel.Dock="Left" Data="{StaticResource IconError}" Foreground="{StaticResource Red}" VerticalAlignment="Top" Margin="0,1,10,0" />
+          <StackPanel>
+            <TextBlock Text="{Binding Error}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Text="{Binding Solution}" Margin="0,3,0,0" Visibility="{Binding Solution, Converter={x:Static ui:Convert.Visible}}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </StackPanel>
+  </DataTemplate>
+</ResourceDictionary>

@@ -1,0 +1,11 @@
+<Window x:Class="YS.OfficeMigrator.App.Views.QuestionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="White" Foreground="{StaticResource Ink}" FontFamily="{StaticResource BodyFont}" FontSize="14" UseLayoutRounding="True">
+  <StackPanel>
+    <Border Background="{StaticResource Purple}" Padding="24,16"><TextBlock x:Name="Heading" Foreground="White" FontSize="19" FontWeight="SemiBold" FontFamily="{StaticResource TitleFont}" /></Border>
+    <TextBlock x:Name="Body" Margin="24,20" />
+    <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="24,0,24,22" />
+  </StackPanel>
+</Window>

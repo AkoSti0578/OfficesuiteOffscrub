@@ -4,6 +4,7 @@
     <Project Path="src/YS.OfficeMigrator.Core/YS.OfficeMigrator.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/YS.OfficeMigrator.App.Tests/YS.OfficeMigrator.App.Tests.csproj" />
     <Project Path="tests/YS.OfficeMigrator.Core.Tests/YS.OfficeMigrator.Core.Tests.csproj" />
   </Folder>
 </Solution>

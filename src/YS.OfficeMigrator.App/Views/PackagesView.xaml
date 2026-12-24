@@ -1,0 +1,54 @@
+<UserControl x:Class="YS.OfficeMigrator.App.Views.PackagesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:YS.OfficeMigrator.App.Ui"
+             xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels"
+             xmlns:m="clr-namespace:YS.OfficeMigrator.Core.Models;assembly=YS.OfficeMigrator.Core"
+             xmlns:core="clr-namespace:YS.OfficeMigrator.Core;assembly=YS.OfficeMigrator.Core">
+  <ui:PageFrame Title="Pakketten" Intro="Eerder gemaakte pakketten. Get Help stopt 90 dagen nadat Microsoft het heeft gemaakt; verversen haalt een nieuwe versie op en maakt meteen een nieuwe GPO.">
+    <StackPanel>
+      <Border Style="{StaticResource Card}" Background="{StaticResource GreenTint}" BorderBrush="#B9DFCB" Visibility="{Binding Done, Converter={x:Static ui:Convert.Visible}}"><TextBlock Text="{Binding Done}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" /></Border>
+      <ContentControl Content="{Binding Work}" Focusable="False" Margin="0,0,0,14" />
+      <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:PackageItem}">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="{Binding Customer}" Style="{StaticResource CardTitle}" />
+                <TextBlock Text="{Binding CreatedText}" />
+                <TextBlock Text="{Binding Folder}" Style="{StaticResource Hint}" FontFamily="{StaticResource CodeFont}" Margin="0,3,0,8" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                  <ui:Icon x:Name="Mark" Data="{StaticResource IconCheck}" Foreground="{StaticResource Green}" Margin="0,0,8,0" />
+                  <TextBlock x:Name="Expiry" Text="{Binding ExpiryText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <WrapPanel>
+                  <Button Content="Verversen" ui:Icon.Glyph="{StaticResource IconRefresh}" Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,10,0" />
+                  <Button Content="Draaiboek" ui:Icon.Glyph="{StaticResource IconFile}" Command="{Binding DataContext.OpenReadmeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,10,0" />
+                  <Button Content="Map openen" ui:Icon.Glyph="{StaticResource IconFolder}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Margin="0,0,10,0" />
+                  <Button Content="Naar de share" ui:Icon.Glyph="{StaticResource IconDownload}" Command="{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding SharePath}" Margin="0,0,10,0" />
+                  <Button Style="{StaticResource Link}" Content="Profiel bewerken" Command="{Binding DataContext.EditProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                  <Button Style="{StaticResource Link}" FontWeight="Normal" Content="Uit de lijst halen" Command="{Binding DataContext.ForgetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" VerticalAlignment="Center" ToolTip="De bestanden blijven staan" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding ExpiryState}" Value="soon"><Setter TargetName="Mark" Property="Data" Value="{StaticResource IconWarning}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource Amber}" /><Setter TargetName="Expiry" Property="Foreground" Value="{StaticResource Amber}" /></DataTrigger>
+              <DataTrigger Binding="{Binding ExpiryState}" Value="expired"><Setter TargetName="Mark" Property="Data" Value="{StaticResource IconError}" /><Setter TargetName="Mark" Property="Foreground" Value="{StaticResource Red}" /><Setter TargetName="Expiry" Property="Foreground" Value="{StaticResource Red}" /></DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Margin="0,30,0,40" HorizontalAlignment="Center" MaxWidth="460" Visibility="{Binding Items.Count, Converter={x:Static ui:Convert.Hidden}}">
+        <Border Width="84" Height="84" CornerRadius="42" Background="{StaticResource PurpleTint}" Margin="0,0,0,16"><ui:Icon Data="{StaticResource IconPackage}" Foreground="{StaticResource Purple}" Width="40" Height="40" HorizontalAlignment="Center" /></Border>
+        <TextBlock Text="Nog geen pakketten" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" />
+        <TextBlock Text="Een pakket dat u in stap 6 genereert, verschijnt hier vanzelf." Foreground="{StaticResource Grey}" TextAlignment="Center" Margin="0,6,0,0" />
+      </StackPanel>
+      <Border Style="{StaticResource Card}" Background="{StaticResource PurpleFaint}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Pakket toevoegen…" ui:Icon.Glyph="{StaticResource IconPlus}" Command="{Binding AddCommand}" Margin="16,0,0,0" />
+          <TextBlock Text="Staat een pakket er niet bij, bijvoorbeeld van een collega? Voeg de map toe." VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+    </StackPanel>
+  </ui:PageFrame>
+</UserControl>

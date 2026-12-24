@@ -1,0 +1,72 @@
+<UserControl x:Class="YS.OfficeMigrator.App.Views.DeploymentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:YS.OfficeMigrator.App.Ui"
+             xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels"
+             xmlns:m="clr-namespace:YS.OfficeMigrator.Core.Models;assembly=YS.OfficeMigrator.Core"
+             xmlns:core="clr-namespace:YS.OfficeMigrator.Core;assembly=YS.OfficeMigrator.Core">
+  <ui:PageFrame Title="{Binding Main.Current.Heading}" Intro="{Binding Main.Current.Intro}">
+    <StackPanel>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="GPO" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <ui:Field Label="Naam van de GPO" Codes="gpo.name*"><TextBox Text="{Binding Profile.Deployment.GpoName, UpdateSourceTrigger=PropertyChanged}" /></ui:Field>
+            <Grid Grid.Column="2">
+              <ui:Field Label="Pilotgroep" HintText="Groep met computers, geen gebruikers. Start een computer opnieuw op nadat u hem hebt toegevoegd." Codes="gpo.pilot"
+                        Visibility="{Binding Profile.Project.Mode, Converter={x:Static ui:Convert.VisibleWhen}, ConverterParameter={x:Static m:MigrationMode.Pilot}}">
+                <TextBox Text="{Binding Profile.Deployment.PilotGroup, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="GG_Office_Pilot" />
+              </ui:Field>
+              <ui:Field Label="Beveiligingsfilter (optioneel)" HintText="Groep met computers. Leeg betekent: alle computers in de gekoppelde OU."
+                        Visibility="{Binding Profile.Project.Mode, Converter={x:Static ui:Convert.VisibleWhen}, ConverterParameter='Inventory|Production'}">
+                <TextBox Text="{Binding Profile.Deployment.SecurityFilterGroup, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="Leeg: alle computers in de OU" />
+              </ui:Field>
+            </Grid>
+          </Grid>
+          <ui:Field Label="Doel-OU (optioneel)" HintText="Komt als kant-en-klare opdracht in LEESMIJ. Koppelen doet u zelf. Het hele domein wordt geweigerd." Codes="gpo.ou.invalid gpo.ou.root gpo.ou.container gpo.ou.domain gpo.ou.dc" Margin="0">
+            <TextBox Text="{Binding Profile.Deployment.TargetOu, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="OU=Werkplekken,DC=bakkerij,DC=local" />
+          </ui:Field>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Share" Style="{StaticResource CardTitle}" />
+          <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12" Text="Wie op de share kan schrijven, bepaalt wat er met de hoogste rechten op alle machines draait. Houd deze groep klein." />
+          <ui:Field Label="Beheergroep met schrijfrecht" Codes="gpo.admin"><TextBox Text="{Binding Profile.Deployment.AdminGroup, UpdateSourceTrigger=PropertyChanged}" /></ui:Field>
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Share controleren" ui:Icon.Glyph="{StaticResource IconShield}" Command="{Binding CheckShareCommand}" />
+            <TextBlock Text="Bezig met controleren…" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="{Binding IsChecking, Converter={x:Static ui:Convert.Visible}}" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Checks}" ItemTemplate="{StaticResource CheckRow}" Focusable="False" Margin="0,14,0,0" Visibility="{Binding Checks.Count, Converter={x:Static ui:Convert.Visible}}" />
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Welke machines doen mee?" Style="{StaticResource CardTitle}" />
+          <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Werkplekken altijd. Servers worden overgeslagen, tenzij u ze hier aanzet." />
+          <CheckBox IsChecked="{Binding Profile.Deployment.AllowServers}" Margin="0,3" Content="Gewone servers" ui:Field.Hint="Alleen als Office daar bewust op staat." />
+          <CheckBox IsChecked="{Binding Profile.Deployment.AllowMultiSessionHosts}" Margin="0,3" Content="RDS- en AVD-hosts met meerdere gebruikers" ui:Field.Hint="Beter is een golden image: daar test u één keer en rolt u overal hetzelfde uit." />
+          <CheckBox IsChecked="{Binding Profile.Deployment.AllowDomainControllers}" Margin="0,3" Content="Domeincontrollers" ui:Field.Hint="Office hoort daar niet. Alleen om het weg te halen." />
+          <ui:Field Codes="gpo.dc gpo.servers gpo.multisession*" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Uitvoering" Style="{StaticResource CardTitle}" Margin="0,0,0,8" />
+          <CheckBox IsChecked="{Binding Profile.Deployment.RequireAcPower}" Margin="0,3,0,12" Content="Laptops alleen op netstroom" ui:Field.Hint="Voorkomt dat een accu leegloopt tijdens het installeren." />
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <ui:Field Label="Aantal pogingen vóór het verwijderen" HintText="Met steeds langere tussenpozen. Is Office al verwijderd, dan blijft een machine het installeren altijd proberen." Codes="gpo.attempts" Margin="0"><ui:NumberBox Value="{Binding Profile.Deployment.MaxAttempts}" Minimum="1" Maximum="20" /></ui:Field>
+            <ui:Field Grid.Column="2" Label="Scripts ondertekenen" HintText="Nodig bij klanten met AppLocker, App Control of een beleid dat alleen ondertekende scripts toestaat. Kies een certificaat dat de werkplekken vertrouwen." Margin="0">
+              <ComboBox ItemsSource="{Binding Certificates}" SelectedValuePath="Value" SelectedValue="{Binding Profile.Deployment.SigningThumbprint}" ItemTemplate="{StaticResource ChoiceName}" />
+            </ui:Field>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ui:PageFrame>
+</UserControl>

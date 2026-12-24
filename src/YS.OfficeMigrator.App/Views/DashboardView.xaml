@@ -1,0 +1,142 @@
+<UserControl x:Class="YS.OfficeMigrator.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:YS.OfficeMigrator.App.Ui"
+             xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels"
+             xmlns:m="clr-namespace:YS.OfficeMigrator.Core.Models;assembly=YS.OfficeMigrator.Core"
+             xmlns:core="clr-namespace:YS.OfficeMigrator.Core;assembly=YS.OfficeMigrator.Core">
+  <Grid Margin="36,26,30,20">
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+        <Button Content="CSV" ui:Icon.Glyph="{StaticResource IconDownload}" Command="{Binding ExportCsvCommand}" IsEnabled="{Binding IsLoaded}" ToolTip="De machines in de tabel, zoals nu gefilterd" />
+        <Button Content="Klantrapport" ui:Icon.Glyph="{StaticResource IconFile}" Command="{Binding ExportReportCommand}" IsEnabled="{Binding IsLoaded}" Margin="10,0,0,0" />
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Text="Voortgang" Style="{StaticResource PageTitle}" />
+        <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding DoneText}" FontWeight="SemiBold" Margin="0,0,14,0" /><TextBlock Text="{Binding ReadText}" Foreground="{StaticResource Grey}" /></StackPanel>
+      </StackPanel>
+    </DockPanel>
+
+    <DockPanel Grid.Row="1" Margin="0,16,0,14">
+      <CheckBox DockPanel.Dock="Right" IsChecked="{Binding AutoRefresh}" Content="Elke 30 seconden bijwerken" Margin="16,0,0,0" />
+      <Button DockPanel.Dock="Right" Content="Vernieuwen" ui:Icon.Glyph="{StaticResource IconRefresh}" Command="{Binding RefreshCommand}" ToolTip="F5" Margin="10,0,0,0" />
+      <Button DockPanel.Dock="Right" Content="Kiezen…" ui:Icon.Glyph="{StaticResource IconFolder}" Command="{Binding PickFolderCommand}" Margin="10,0,0,0" />
+      <TextBox Text="{Binding LogFolder, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="Logmap, bijvoorbeeld \\fs01\OfficeMigratieLog$" AutomationProperties.Name="Logmap">
+        <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding RefreshCommand}" /></TextBox.InputBindings>
+      </TextBox>
+    </DockPanel>
+
+    <StackPanel Grid.Row="2">
+      <Border Background="{StaticResource RedTint}" BorderBrush="#EBC5CB" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,14" Visibility="{Binding Error, Converter={x:Static ui:Convert.Visible}}">
+        <DockPanel><ui:Icon DockPanel.Dock="Left" Data="{StaticResource IconError}" Foreground="{StaticResource Red}" Margin="0,0,10,0" /><TextBlock Text="{Binding Error}" AutomationProperties.LiveSetting="Assertive" /></DockPanel>
+      </Border>
+      <Border Background="{StaticResource GreenTint}" CornerRadius="8" Padding="14,10" Margin="0,0,0,14" Visibility="{Binding Info, Converter={x:Static ui:Convert.Visible}}"><TextBlock Text="{Binding Info}" AutomationProperties.LiveSetting="Polite" /></Border>
+    </StackPanel>
+
+    <StackPanel Grid.Row="3" Visibility="{Binding Total, Converter={x:Static ui:Convert.Visible}}">
+      <!-- One bar for the whole, with a gap between the parts; the counters below are its legend -->
+      <ItemsControl x:Name="Bar" ItemsSource="{Binding Tiles}" Height="16" Focusable="False" Margin="0,0,0,12" AutomationProperties.Name="{Binding DoneText}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:ShareBar /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="ui:ShareBar.Weight" Value="{Binding Count}" /></Style></ItemsControl.ItemContainerStyle>
+        <ItemsControl.ItemTemplate><DataTemplate DataType="{x:Type vm:StateTile}"><Border Background="{Binding Color, Converter={x:Static ui:Convert.Brush}}" CornerRadius="4"><Border.ToolTip><TextBlock><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding Count, Mode=OneWay}" /></TextBlock></Border.ToolTip></Border></DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False" Margin="0,0,-10,14">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:StateTile}">
+            <Button Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding Explanation}" Margin="0,0,10,0" Cursor="Hand"
+                    FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Count, StringFormat={}{0} machines}">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="Frame" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1.5" CornerRadius="9" Padding="13,9">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Count}" FontSize="25" FontWeight="SemiBold" FontFamily="{StaticResource TitleFont}" />
+                      <StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="10" RadiusX="3" RadiusY="3" Fill="{Binding Color, Converter={x:Static ui:Convert.Brush}}" Margin="0,1,7,0" /><TextBlock Text="{Binding Name}" FontSize="13" TextWrapping="NoWrap" /></StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource PurpleMid}" /></Trigger>
+                    <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource Purple}" /><Setter TargetName="Frame" Property="Background" Value="{StaticResource PurpleTint}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding Count}" Value="0"><Setter TargetName="Frame" Property="Opacity" Value="0.55" /></DataTrigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <DockPanel Margin="0,0,0,10">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Filter wissen" Command="{Binding ClearFilterCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Machines.Count, StringFormat={}{0} machines in de tabel}" Foreground="{StaticResource Grey}" VerticalAlignment="Center" Margin="14,0,0,0" />
+        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="Zoeken op naam, melding, Office-versie of Windows" AutomationProperties.Name="Zoeken" />
+      </DockPanel>
+      <Expander Header="Bestanden die niet gelezen konden worden" Margin="0,0,0,10" Visibility="{Binding Problems.Count, Converter={x:Static ui:Convert.Visible}}"><ItemsControl ItemsSource="{Binding Problems}" Margin="0,6,0,0" Focusable="False" /></Expander>
+    </StackPanel>
+
+    <!-- Nothing yet -->
+    <StackPanel Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" Visibility="{Binding Total, Converter={x:Static ui:Convert.Hidden}}">
+      <Border Width="84" Height="84" CornerRadius="42" Background="{StaticResource PurpleTint}" Margin="0,0,0,16"><ui:Icon Data="{StaticResource IconChart}" Foreground="{StaticResource Purple}" Width="40" Height="40" HorizontalAlignment="Center" /></Border>
+      <TextBlock x:Name="EmptyTitle" FontSize="18" FontWeight="SemiBold" TextAlignment="Center">
+        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="Kies de logmap van een klant" /><Style.Triggers><DataTrigger Binding="{Binding HasNothing}" Value="True"><Setter Property="Text" Value="Nog geen machines" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+      </TextBlock>
+      <TextBlock TextAlignment="Center" Foreground="{StaticResource Grey}" Margin="0,6,0,0">
+        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Text" Value="Elke machine schrijft daar zijn status. U ziet hier wie wacht, bezig is, klaar is of hulp nodig heeft." /><Style.Triggers><DataTrigger Binding="{Binding HasNothing}" Value="True"><Setter Property="Text" Value="De logmap is leeg. Na het koppelen van de GPO verschijnen machines hier vanzelf, meestal binnen twee uur." /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+      </TextBlock>
+    </StackPanel>
+
+    <Grid Grid.Row="4" Visibility="{Binding Total, Converter={x:Static ui:Convert.Visible}}">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+      <DataGrid ItemsSource="{Binding Machines}" SelectedItem="{Binding Selected}" AutomationProperties.Name="Machines">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Computer" Binding="{Binding Computer}" Width="125" ElementStyle="{StaticResource CellText}" />
+          <DataGridTemplateColumn Header="Status" SortMemberPath="Urgency" Width="112">
+            <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Rectangle Width="10" Height="10" RadiusX="3" RadiusY="3" Fill="{Binding Color, Converter={x:Static ui:Convert.Brush}}" Margin="0,1,8,0" /><TextBlock Text="{Binding State}" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Fase" Binding="{Binding Phase}" Width="118" ElementStyle="{StaticResource CellText}" />
+          <DataGridTextColumn Header="Melding" Binding="{Binding Message}" Width="*" MinWidth="150" ElementStyle="{StaticResource CellText}" />
+          <DataGridTextColumn Header="Bijgewerkt" Binding="{Binding UpdatedText}" SortMemberPath="Updated" Width="160" ElementStyle="{StaticResource CellText}" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Column="1" Width="390" Margin="16,0,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="{StaticResource PurpleFaint}" Visibility="{Binding Selected, Converter={x:Static ui:Convert.Visible}}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,16" Focusable="False">
+          <StackPanel DataContext="{Binding Selected}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource Link}" ui:Icon.Glyph="{StaticResource IconCopy}" Command="{Binding DataContext.CopyDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Gegevens kopiëren" AutomationProperties.Name="Gegevens kopiëren" />
+              <TextBlock Text="{Binding Computer}" Style="{StaticResource CardTitle}" FontSize="19" />
+            </DockPanel>
+            <StackPanel Orientation="Horizontal"><Rectangle Width="11" Height="11" RadiusX="3" RadiusY="3" Fill="{Binding Color, Converter={x:Static ui:Convert.Brush}}" Margin="0,1,8,0" /><TextBlock Text="{Binding State}" FontWeight="SemiBold" /><TextBlock Text="{Binding Phase, StringFormat=\, {0}}" /></StackPanel>
+            <TextBlock Text="{Binding Message}" Margin="0,8,0,0" />
+            <TextBlock Text="{Binding NextAttempt}" Style="{StaticResource Hint}" Margin="0,3,0,0" Visibility="{Binding NextAttempt, Converter={x:Static ui:Convert.Visible}}" />
+            <Border Background="{StaticResource AmberTint}" CornerRadius="7" Padding="11,8" Margin="0,10,0,0" Visibility="{Binding StaleText, Converter={x:Static ui:Convert.Visible}}"><TextBlock Text="{Binding StaleText}" FontSize="13" /></Border>
+            <Border Background="{StaticResource AmberTint}" CornerRadius="7" Padding="11,8" Margin="0,10,0,0" Visibility="{Binding Status.FileWarning, Converter={x:Static ui:Convert.Visible}}"><TextBlock Text="{Binding Status.FileWarning}" FontSize="13" /></Border>
+            <Border Background="{StaticResource RedTint}" CornerRadius="7" Padding="11,8" Margin="0,10,0,0" Visibility="{Binding Status.LastError, Converter={x:Static ui:Convert.Visible}}">
+              <StackPanel><TextBlock Text="Laatste fout" FontWeight="SemiBold" FontSize="13" /><TextBlock Text="{Binding Status.LastError.Message}" FontSize="13" /></StackPanel>
+            </Border>
+            <TextBlock Text="Office vooraf" FontWeight="SemiBold" Foreground="{StaticResource Purple}" Margin="0,16,0,2" /><TextBlock Text="{Binding Before}" FontSize="13" />
+            <TextBlock Text="Office nu" FontWeight="SemiBold" Foreground="{StaticResource Purple}" Margin="0,10,0,2" /><TextBlock Text="{Binding After}" FontSize="13" />
+            <TextBlock Text="Windows" FontWeight="SemiBold" Foreground="{StaticResource Purple}" Margin="0,10,0,2" /><TextBlock Text="{Binding Windows}" FontSize="13" />
+            <StackPanel Visibility="{Binding AddIns, Converter={x:Static ui:Convert.Visible}}"><TextBlock Text="32-bits invoegtoepassingen" FontWeight="SemiBold" Foreground="{StaticResource Purple}" Margin="0,10,0,2" /><TextBlock Text="{Binding AddIns}" FontSize="13" /></StackPanel>
+            <TextBlock Text="Tijdlijn, nieuwste boven" FontWeight="SemiBold" Foreground="{StaticResource Purple}" Margin="0,16,0,6" />
+            <ItemsControl ItemsSource="{Binding Timeline}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:TimelineRow}">
+                  <Grid Margin="0,0,0,9">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Rectangle Width="2" Fill="{StaticResource PurpleSoft}" HorizontalAlignment="Left" Margin="4,12,0,-12" />
+                    <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource PurpleMid}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                    <StackPanel Grid.Column="1"><TextBlock FontSize="11.5" Foreground="{StaticResource Grey}"><Run Text="{Binding Time, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Phase, Mode=OneWay}" /></TextBlock><TextBlock x:Name="What" Text="{Binding Message}" FontSize="13" /></StackPanel>
+                  </Grid>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsWarning}" Value="True"><Setter TargetName="Dot" Property="Fill" Value="#D9A400" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsError}" Value="True"><Setter TargetName="Dot" Property="Fill" Value="{StaticResource Red}" /><Setter TargetName="What" Property="Foreground" Value="{StaticResource Red}" /></DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

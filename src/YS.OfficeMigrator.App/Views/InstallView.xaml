@@ -1,0 +1,180 @@
+<UserControl x:Class="YS.OfficeMigrator.App.Views.InstallView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:YS.OfficeMigrator.App.Ui"
+             xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels"
+             xmlns:m="clr-namespace:YS.OfficeMigrator.Core.Models;assembly=YS.OfficeMigrator.Core"
+             xmlns:core="clr-namespace:YS.OfficeMigrator.Core;assembly=YS.OfficeMigrator.Core">
+  <ui:PageFrame Title="{Binding Main.Current.Heading}" Intro="{Binding Main.Current.Intro}">
+    <StackPanel>
+      <Border Style="{StaticResource Card}" Padding="22,12">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Importeren van config.office.com…" ui:Icon.Glyph="{StaticResource IconDownload}" Command="{Binding ImportXmlCommand}" />
+          <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Profile.Install.Enabled}" Content="Microsoft 365 installeren" FontWeight="SemiBold" FontSize="15" />
+        </DockPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}" Background="{StaticResource RedTint}" Visibility="{Binding ImportError, Converter={x:Static ui:Convert.Visible}}">
+        <TextBlock><Run Text="Importeren is niet gelukt. " FontWeight="SemiBold" /><Run Text="{Binding ImportError, Mode=OneWay}" /></TextBlock>
+      </Border>
+      <Border Style="{StaticResource Card}" Background="{StaticResource PurpleFaint}" Visibility="{Binding ImportResult, Converter={x:Static ui:Convert.Visible}}">
+        <StackPanel>
+          <TextBlock Text="Configuratie overgenomen" Style="{StaticResource CardTitle}" />
+          <ItemsControl ItemsSource="{Binding ImportResult.Applied}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><ui:Icon DockPanel.Dock="Left" Data="{StaticResource IconCheck}" Foreground="{StaticResource Green}" Width="15" Height="15" Margin="0,0,8,0" /><TextBlock Text="{Binding}" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <ItemsControl ItemsSource="{Binding ImportResult.Attention}" Focusable="False" Margin="0,6,0,0"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><ui:Icon DockPanel.Dock="Left" Data="{StaticResource IconInfo}" Foreground="{StaticResource Amber}" Width="15" Height="15" Margin="0,0,8,0" /><TextBlock Text="{Binding}" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <StackPanel IsEnabled="{Binding Profile.Install.Enabled}">
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Product" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+              <ui:Field Label="Microsoft 365" Codes="install.product install.sca.business">
+                <ComboBox ItemsSource="{Binding Products}" SelectedValuePath="Value" SelectedValue="{Binding Profile.Install.ProductId}" ItemTemplate="{StaticResource ChoiceName}" />
+              </ui:Field>
+              <ui:Field Grid.Column="2" Label="Bitversie" Codes="install.architecture install.32bit">
+                <StackPanel Orientation="Horizontal">
+                  <RadioButton Style="{StaticResource Segment}" Content="64-bit" GroupName="Bits" IsChecked="{Binding Profile.Install.Architecture, Converter={x:Static ui:Convert.Is}, ConverterParameter=64}" />
+                  <RadioButton Style="{StaticResource Segment}" Content="32-bit" GroupName="Bits" IsChecked="{Binding Profile.Install.Architecture, Converter={x:Static ui:Convert.Is}, ConverterParameter=32}" />
+                </StackPanel>
+              </ui:Field>
+              <ui:Field Grid.Row="1" Label="Visio">
+                <ComboBox ItemsSource="{Binding OptionalModes}" SelectedValuePath="Value" SelectedValue="{Binding Profile.Install.Visio}" ItemTemplate="{StaticResource ChoiceName}" />
+              </ui:Field>
+              <ui:Field Grid.Row="1" Grid.Column="2" Label="Project">
+                <ComboBox ItemsSource="{Binding OptionalModes}" SelectedValuePath="Value" SelectedValue="{Binding Profile.Install.ProjectApp}" ItemTemplate="{StaticResource ChoiceName}" />
+              </ui:Field>
+            </Grid>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+              <ui:Field Label="Updatekanaal" HintText="{Binding ChannelNote}" Codes="install.channel*" Margin="0">
+                <ComboBox ItemsSource="{Binding Channels}" SelectedValuePath="Value" SelectedValue="{Binding Profile.Install.Channel}" ItemTemplate="{StaticResource ChoiceName}" />
+              </ui:Field>
+              <ui:Field Grid.Column="2" Label="Vaste versie (optioneel)" HintText="Leeg is de nieuwste versie in het kanaal." Codes="install.version*" Margin="0">
+                <TextBox Text="{Binding Profile.Install.Version, UpdateSourceTrigger=PropertyChanged}" ui:Field.Placeholder="16.0.19426.20218" />
+              </ui:Field>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Talen" Style="{StaticResource CardTitle}" Margin="0,0,0,8" />
+              <StackPanel>
+                <RadioButton GroupName="Language" Margin="0,3" IsChecked="{Binding Profile.Install.LanguageMode, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:LanguageMode.Fixed}}" AutomationProperties.Name="Vaste talen">
+                  <StackPanel><TextBlock Text="Vaste talen" /><TextBlock Style="{StaticResource Hint}" Text="Elke machine krijgt dezelfde talen." /></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="Language" Margin="0,3" IsChecked="{Binding Profile.Install.LanguageMode, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:LanguageMode.MatchOs}}" AutomationProperties.Name="Taal van Windows">
+                  <StackPanel><TextBlock Text="Taal van Windows" /><TextBlock Style="{StaticResource Hint}" Text="Kent Office die taal niet, dan gelden de talen hieronder." /></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="Language" Margin="0,3" IsChecked="{Binding Profile.Install.LanguageMode, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:LanguageMode.MatchPrevious}}" AutomationProperties.Name="Zelfde talen als voorheen">
+                  <StackPanel><TextBlock Text="Zelfde talen als voorheen" /><TextBlock Style="{StaticResource Hint}" Text="Wordt per machine vastgelegd vóór het verwijderen. Stond er geen Office, dan gelden de talen hieronder." /></StackPanel>
+                </RadioButton>
+              </StackPanel>
+            <ui:Field Label="Gekozen talen" Codes="install.language install.language.unknown install.language.visio" Margin="0,14,0,0">
+              <StackPanel>
+                <ItemsControl ItemsSource="{Binding Languages.Items}" Focusable="False">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:LanguageList+Entry}">
+                      <Border Background="{StaticResource PurpleTint}" CornerRadius="16" Padding="12,3,4,3" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                          <Border Background="{StaticResource Yellow}" CornerRadius="8" Padding="7,1" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={x:Static ui:Convert.Visible}}" ToolTip="Bepaalt ook de taal van de Office-menu's"><TextBlock Text="{Binding Badge}" Foreground="{StaticResource Ink}" FontSize="11" FontWeight="SemiBold" /></Border>
+                          <Button Style="{StaticResource Link}" Content="als eerste" FontWeight="Normal" FontSize="12" Margin="6,0,0,0" Visibility="{Binding CanMoveUp, Converter={x:Static ui:Convert.Visible}}"
+                                  Command="{Binding DataContext.Languages.MakeFirstCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}" />
+                          <Button Style="{StaticResource Link}" ui:Icon.Glyph="{StaticResource IconClose}" Command="{Binding DataContext.Languages.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                  AutomationProperties.Name="{Binding Name, StringFormat={}{0} verwijderen}" ToolTip="Verwijderen" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid HorizontalAlignment="Left" Width="300">
+                  <ComboBox x:Name="LanguagesBox" ItemsSource="{Binding Languages.Available}" SelectedItem="{Binding Languages.Added}" ItemTemplate="{StaticResource ChoiceName}" AutomationProperties.Name="Taal toevoegen" />
+                  <TextBlock Text="Taal toevoegen…" Foreground="{StaticResource Grey}" IsHitTestVisible="False" Margin="12,0" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </ui:Field>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Programma's" Style="{StaticResource CardTitle}" />
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Alleen aangevinkte programma's worden geïnstalleerd." />
+            <ui:Field Codes="install.apps" Margin="0">
+              <ItemsControl ItemsSource="{Binding Apps}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate DataType="{x:Type vm:SetItem}"><CheckBox IsChecked="{Binding IsSelected}" Margin="0,3,12,3" AutomationProperties.Name="{Binding Name}"><TextBlock Text="{Binding Name}" /></CheckBox></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ui:Field>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Waar halen machines Office vandaan?" Style="{StaticResource CardTitle}" Margin="0,0,0,8" />
+              <StackPanel>
+                <RadioButton GroupName="Source" Margin="0,3" IsChecked="{Binding Profile.Install.Source, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:OfficeSource.ShareThenCdn}}" AutomationProperties.Name="Share, met internet als terugval">
+                  <StackPanel><TextBlock Text="Share, met internet als terugval" /><TextBlock Style="{StaticResource Hint}" Text="Aanbevolen. Snel en zuinig, en het werkt ook als de share even weg is." /></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="Source" Margin="0,3" IsChecked="{Binding Profile.Install.Source, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:OfficeSource.Cdn}}" AutomationProperties.Name="Office CDN (internet)">
+                  <StackPanel><TextBlock Text="Office CDN (internet)" /><TextBlock Style="{StaticResource Hint}" Text="Elke machine downloadt zelf enkele gigabytes. Handig voor laptops buiten kantoor." /></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="Source" Margin="0,3" IsChecked="{Binding Profile.Install.Source, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:OfficeSource.Share}}" AutomationProperties.Name="Alleen de share">
+                  <StackPanel><TextBlock Text="Alleen de share" /><TextBlock Style="{StaticResource Hint}" Text="Voor netwerken waar werkplekken niet op internet mogen." /></StackPanel>
+                </RadioButton>
+              </StackPanel>
+            <ui:Field Label="Extra talen op de share" HintText="Alleen nodig als machines een andere taal kunnen krijgen dan hierboven. Elke taal is ongeveer 0,4 GB." Codes="install.language.source" Margin="0,14,0,0">
+              <StackPanel>
+                <ItemsControl ItemsSource="{Binding SourceLanguages.Items}" Focusable="False">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:LanguageList+Entry}">
+                      <Border Background="{StaticResource PurpleTint}" CornerRadius="16" Padding="12,3,4,3" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                          <Border Background="{StaticResource Yellow}" CornerRadius="8" Padding="7,1" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={x:Static ui:Convert.Visible}}" ToolTip="Bepaalt ook de taal van de Office-menu's"><TextBlock Text="{Binding Badge}" Foreground="{StaticResource Ink}" FontSize="11" FontWeight="SemiBold" /></Border>
+                          <Button Style="{StaticResource Link}" Content="als eerste" FontWeight="Normal" FontSize="12" Margin="6,0,0,0" Visibility="{Binding CanMoveUp, Converter={x:Static ui:Convert.Visible}}"
+                                  Command="{Binding DataContext.SourceLanguages.MakeFirstCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}" />
+                          <Button Style="{StaticResource Link}" ui:Icon.Glyph="{StaticResource IconClose}" Command="{Binding DataContext.SourceLanguages.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                  AutomationProperties.Name="{Binding Name, StringFormat={}{0} verwijderen}" ToolTip="Verwijderen" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid HorizontalAlignment="Left" Width="300">
+                  <ComboBox x:Name="SourceLanguagesBox" ItemsSource="{Binding SourceLanguages.Available}" SelectedItem="{Binding SourceLanguages.Added}" ItemTemplate="{StaticResource ChoiceName}" AutomationProperties.Name="Taal toevoegen" />
+                  <TextBlock Text="Taal toevoegen…" Foreground="{StaticResource Grey}" IsHitTestVisible="False" Margin="12,0" VerticalAlignment="Center" />
+                </Grid>
+              </StackPanel>
+            </ui:Field>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Overig" Style="{StaticResource CardTitle}" Margin="0,0,0,8" />
+            <CheckBox IsChecked="{Binding Profile.Install.UpdatesEnabled}" Margin="0,3" Content="Automatische updates" ui:Field.Hint="Uitzetten is alleen verstandig als een ander systeem Office bijwerkt." />
+            <ui:Field Codes="install.updates" Margin="30,0,0,0" />
+            <CheckBox IsChecked="{Binding Profile.Install.SharedComputerLicensing}" Margin="0,3" Content="Gedeelde activering (Shared Computer Activation)" ui:Field.Hint="Voor RDS, AVD en computers met veel wisselende gebruikers." />
+            <ui:Field Label="Tenant Association Key (optioneel)" HintText="Koppelt de installatie aan de tenant van de klant. Te vinden in het Microsoft 365 Apps-beheercentrum." Codes="install.tak" Margin="0,12,0,0">
+              <TextBox Text="{Binding Profile.Install.TenantAssociationKey, UpdateSourceTrigger=PropertyChanged}" />
+            </ui:Field>
+            <Border Background="{StaticResource PurpleFaint}" CornerRadius="8" Padding="14,10" Margin="0,14,0,0" Visibility="{Binding Profile.Install.PreservedXml, Converter={x:Static ui:Convert.Visible}}">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Weglaten" Command="{Binding ForgetPreservedCommand}" VerticalAlignment="Center" />
+                <TextBlock Text="Uit de geïmporteerde configuratie zijn extra instellingen overgenomen die deze app niet kent. U ziet ze in het XML-voorbeeld." />
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ui:PageFrame>
+</UserControl>
