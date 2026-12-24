@@ -18,7 +18,7 @@ De verwijderfuncties weigeren zonder een intern bewijs dat de nieuwe installatie
 
 ### Groove is niet OneDrive
 
-De opdracht vraagt "Groove = OneDrive". In de documentatie is `Groove` de oude synchronisatie-app, die sinds januari 2021 niet meer wordt ondersteund. De app toont ze apart: OneDrive blijft standaard, de oude synchronisatie niet. Zie [BRONNEN.md](BRONNEN.md).
+De opdracht vraagt "Groove = OneDrive", en één pagina van Microsoft schrijft dat ook. Maar `Groove` is de oude synchronisatie-app, die sinds januari 2021 niet meer wordt ondersteund. De app toont ze apart: OneDrive blijft standaard, de oude synchronisatie niet. Zie [BRONNEN.md](BRONNEN.md).
 
 ### Machines zonder Office
 
@@ -38,7 +38,7 @@ Deze repository is openbaar. Er staan geen klantgegevens in en dat moet zo blijv
 | Vaste clientscripts, instellingen in `settings.json` | Er wordt geen PowerShell gegenereerd. Daardoor zijn de scripts te lezen, te testen en te ondertekenen. |
 | Get Help en ODT worden bij het genereren gedownload | Alleen via HTTPS van Microsoft, en alleen met een geldige handtekening van Microsoft. |
 | Vervaldatum van Get Help = vroegste aannemelijke datum + 90 dagen | Liever een week te vroeg waarschuwen dan een engine die niet meer start. |
-| Dezelfde logshare apart van de pakketshare | Computers schrijven in de log. Dat hoort niet in de buurt van bestanden die als SYSTEM draaien. |
+| Aparte shares voor pakket en log | Computers schrijven in de log. Dat hoort niet bij bestanden die als SYSTEM draaien. |
 
 ## Verwijderen en installeren
 
@@ -91,4 +91,4 @@ Deze repository is openbaar. Er staan geen klantgegevens in en dat moet zo blijv
 |---|---|
 | "Kopie" van een profiel wist klantgegevens en zet de modus op Inventariseren | Zo rolt niemand per ongeluk het pakket van klant A uit bij klant B. |
 | Eén bevestiging voor alle waarschuwingen, die vervalt als er een bij komt | Wat u niet gezien hebt, hebt u niet bevestigd. |
-| Een servernaam is genoeg; de app verandert zelf niets op de share zonder dat u op "Naar de share kopiëren" klikt | Genereren is altijd veilig. |
+| Genereren schrijft alleen in uw eigen map | Op de share komt pas iets als u het sharescript uitvoert of op "Naar de share kopiëren" klikt. |
