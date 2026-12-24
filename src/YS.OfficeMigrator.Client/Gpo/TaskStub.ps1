@@ -17,7 +17,10 @@ if((Get-Item -LiteralPath $y -Force).Attributes -match 'ReparsePoint' -or (Get-A
 $new=-not(Test-Path -LiteralPath $r);
 if($new){$null=New-Item -ItemType Directory -Path $r};
 if((Get-Item -LiteralPath $r -Force).Attributes -match 'ReparsePoint' -or (Get-Acl -LiteralPath $r).Sddl -notmatch '^O:(SY|BA)'){throw 'De map OfficeMigrator is niet door het systeem aangemaakt.'};
-$null=&($env:SystemRoot+'\System32\icacls.exe') $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /q;
+$i=$env:SystemRoot+'\System32\icacls.exe';
+# Marks the rights a new folder got from its parent as inherited, so the next command really removes them all.
+if($new){$null=&$i $r /reset /q};
+$null=&$i $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /q;
 $a=(Get-Acl -LiteralPath $r).Sddl;
 if((($a -replace '^[^(]*','') -replace '\(A;OICI;FA;;;(SY|BA)\)','') -ne ''){throw ('De map OfficeMigrator heeft afwijkende rechten: '+$a)};
 if($new -and (Get-ChildItem -LiteralPath $r -Force)){throw 'De nieuwe map OfficeMigrator was niet leeg.'};

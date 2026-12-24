@@ -15,7 +15,7 @@ BeforeAll {
 }
 
 AfterAll {
-    foreach ($name in 'Get-ScheduledTask', 'New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskPrincipal', 'New-ScheduledTaskSettingsSet', 'Register-ScheduledTask', 'Start-ScheduledTask') { Remove-Item "function:global:$name" }
+    foreach ($name in 'Get-ScheduledTask', 'New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskPrincipal', 'New-ScheduledTaskSettingsSet', 'Register-ScheduledTask', 'Start-ScheduledTask') { Remove-Item "function:\$name" }
 }
 
 Describe 'Bootstrap' {
@@ -150,10 +150,12 @@ Describe 'Command in the GPO task' -Skip:(-not ($PSVersionTable.PSEdition -eq 'D
         Get-ChildItem $log | Should -BeNullOrEmpty
     }
 
-    It 'refuses a new folder with something in it' {
-        $null = New-Item -ItemType Directory "$data\YellowSpring\OfficeMigrator" -Force
-        # An existing folder is accepted only after its owner and rights are checked and reset.
-        Invoke-Stub | Should -Be 0
-        ([regex]::Matches((Get-Acl "$data\YellowSpring\OfficeMigrator").Sddl, '\(A;')).Count | Should -Be 2
+    It 'refuses an existing folder that others have rights on' {
+        $folder = "$data\YellowSpring\OfficeMigrator"
+        $null = New-Item -ItemType Directory $folder -Force
+        $null = & "$env:SystemRoot\System32\icacls.exe" $folder /grant '*S-1-5-32-545:(OI)(CI)M' /q
+        Invoke-Stub | Should -Be 1
+        (Get-Content "$log\$env:COMPUTERNAME.start.json" -Raw | ConvertFrom-Json).message | Should -Match 'afwijkende rechten'
+        Test-Path "$log\started.txt" | Should -BeFalse
     }
 }

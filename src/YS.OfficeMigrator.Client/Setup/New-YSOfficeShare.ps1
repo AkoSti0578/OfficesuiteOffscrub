@@ -60,7 +60,7 @@ function Get-AccountName([Security.Principal.SecurityIdentifier] $Sid) { $Sid.Tr
 
 #region Rights
 
-function New-FolderSecurity([ValidateSet('Package', 'Log')] [string] $Kind, [Security.Principal.SecurityIdentifier] $Admins, [Security.Principal.SecurityIdentifier] $Computers) {
+function Get-FolderSecurity([ValidateSet('Package', 'Log')] [string] $Kind, [Security.Principal.SecurityIdentifier] $Admins, [Security.Principal.SecurityIdentifier] $Computers) {
     $system = New-Object Security.Principal.SecurityIdentifier 'S-1-5-18'
     $administrators = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
     $creatorOwner = New-Object Security.Principal.SecurityIdentifier 'S-1-3-0'
@@ -92,8 +92,10 @@ function Get-BroadWriter([string] $Folder) {
             ForEach-Object { try { Get-AccountName $_.IdentityReference } catch { $_.IdentityReference.Value } } | Sort-Object -Unique)
 }
 
-function Set-FolderRight([string] $Folder, [string] $Kind) {
-    $wanted = New-FolderSecurity -Kind $Kind -Admins $adminSid -Computers $computersSid
+function Set-FolderRight {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string] $Folder, [string] $Kind)
+    $wanted = Get-FolderSecurity -Kind $Kind -Admins $adminSid -Computers $computersSid
     if ((Test-Path -LiteralPath $Folder) -and (Get-Acl -LiteralPath $Folder).GetSecurityDescriptorSddlForm('Access') -eq $wanted.GetSecurityDescriptorSddlForm('Access')) {
         Write-Step "Rechten op $Folder zijn al goed."
         return

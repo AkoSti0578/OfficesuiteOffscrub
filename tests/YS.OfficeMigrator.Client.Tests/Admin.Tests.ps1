@@ -20,7 +20,7 @@ BeforeAll {
     function global:Remove-GPO { param($Name, $Domain) $global:Calls.Add("remove $Name"); $global:Domain.Gpos.Remove($Name) }
 }
 
-AfterAll { foreach ($name in $script:names) { Remove-Item "function:global:$name" -ErrorAction SilentlyContinue } }
+AfterAll { foreach ($name in $script:names) { Remove-Item "function:\$name" -ErrorAction SilentlyContinue } }
 
 Describe 'GPO scripts' {
     BeforeEach {
@@ -135,7 +135,7 @@ Describe 'Rights on the share' -Skip:(-not ($PSVersionTable.PSEdition -eq 'Deskt
 
     It 'computers read the package and cannot change it' {
         $folder = Join-Path $TestDrive 'package'; $null = New-Item -ItemType Directory $folder
-        Set-Acl -LiteralPath $folder -AclObject (New-FolderSecurity -Kind Package -Admins $script:admins -Computers $script:computers)
+        Set-Acl -LiteralPath $folder -AclObject (Get-FolderSecurity -Kind Package -Admins $script:admins -Computers $script:computers)
         [IO.File]::WriteAllText("$folder\file.txt", 'x')
         foreach ($path in $folder, "$folder\file.txt") {
             $rights = Get-Rights $path 'S-1-5-21-1-2-3-515'
@@ -148,7 +148,7 @@ Describe 'Rights on the share' -Skip:(-not ($PSVersionTable.PSEdition -eq 'Deskt
 
     It 'computers create their own log file and cannot read or list others' {
         $folder = Join-Path $TestDrive 'log'; $null = New-Item -ItemType Directory $folder
-        Set-Acl -LiteralPath $folder -AclObject (New-FolderSecurity -Kind Log -Admins $script:admins -Computers $script:computers)
+        Set-Acl -LiteralPath $folder -AclObject (Get-FolderSecurity -Kind Log -Admins $script:admins -Computers $script:computers)
         $rights = Get-Rights $folder 'S-1-5-21-1-2-3-515'
         $rights -band [Security.AccessControl.FileSystemRights]::CreateFiles | Should -Be ([Security.AccessControl.FileSystemRights]::CreateFiles)
         # On a folder ReadData means: list its files.
