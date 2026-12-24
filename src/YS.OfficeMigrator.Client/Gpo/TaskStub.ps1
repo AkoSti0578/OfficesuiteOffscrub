@@ -1,4 +1,4 @@
-# Source of the inline command in the GPO task. TaskStub.cs removes comments and line breaks and fills in the
+﻿# Source of the inline command in the GPO task. TaskStub.cs removes comments and line breaks and fills in the
 # four placeholders. Rules for this file:
 #  - every line is a complete statement; no double quotes and no percent signs (Group Policy expands those);
 #  - only cmdlets, property reads and core types, so it also runs in Constrained Language Mode;

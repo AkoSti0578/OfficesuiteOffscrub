@@ -30,6 +30,13 @@
     { "key": "accessruntime", "name": "Access Runtime", "msiSetupIds": ["ACCESSRT", "ACCESSRUNTIME"], "msiSkus": ["001C"], "c2rPattern": "^AccessRuntime", "keepByDefault": true },
     { "key": "accessdatabaseengine", "name": "Access Database Engine", "msiSetupIds": ["ACEREDIST"], "msiSkus": ["00D1"], "c2rPattern": null, "keepByDefault": true }
   ],
+  "suiteSetupIds": [
+    "PROPLUS", "PROPLUSR", "STANDARD", "STANDARDR", "ENTERPRISE", "ENTERPRISER", "ULTIMATE", "ULTIMATER", "PRO", "PROR",
+    "PROFESSIONAL", "PROFESSIONALR", "PROHYBRID", "PROHYBRIDR", "HOMEBUSINESS", "HOMEBUSINESSR", "HOMESTUDENT", "HOMESTUDENTR",
+    "SMALLBUSINESS", "SMALLBUSINESSR", "SMALLBUSBASICS", "SMALLBUSBASICSR", "PERSONAL", "PERSONALR", "BASIC", "BASICR", "SINGLEIMAGE",
+    "STARTER", "STARTERR", "WORD", "WORDR", "EXCEL", "EXCELR", "POWERPOINT", "POWERPOINTR", "OUTLOOK", "OUTLOOKR",
+    "ONENOTE", "ONENOTER", "ACCESS", "ACCESSR", "PUBLISHER", "PUBLISHERR", "GROOVE", "GROOVER"
+  ],
   "suites": [
     { "id": "O365ProPlusRetail", "name": "Microsoft 365 Apps for enterprise", "releaseKey": "c2r-m365-enterprise" },
     { "id": "O365BusinessRetail", "name": "Microsoft 365 Apps for business", "releaseKey": "c2r-m365-business" },
