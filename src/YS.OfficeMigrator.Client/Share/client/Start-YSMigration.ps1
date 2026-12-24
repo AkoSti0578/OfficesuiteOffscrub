@@ -13,7 +13,7 @@
 [CmdletBinding()]
 param(
     [string] $ManifestHash = '',
-    [string] $PackagePath = (Split-Path $PSScriptRoot -Parent),
+    [string] $PackagePath,
     [string] $WorkFolder,
     [switch] $DryRun,
     [switch] $Reset
@@ -24,6 +24,8 @@ if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     throw "PowerShell draait hier in $($ExecutionContext.SessionState.LanguageMode). Laat de scripts toe in AppLocker of App Control, of onderteken het pakket."
 }
 
+# Not as a default value: with -File, Windows PowerShell 5.1 fills in the parameters before it knows $PSScriptRoot.
+if (-not $PackagePath) { $PackagePath = Split-Path $PSScriptRoot -Parent }
 if (-not $WorkFolder) {
     $WorkFolder = if ($DryRun) { Join-Path ([IO.Path]::GetTempPath()) ('YSOfficeMigrator-' + [guid]::NewGuid().ToString('N')) }
     else { Join-Path (Join-Path $env:ProgramData 'YellowSpring') 'OfficeMigrator' }

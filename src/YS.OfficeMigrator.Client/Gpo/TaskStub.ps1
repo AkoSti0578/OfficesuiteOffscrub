@@ -18,7 +18,8 @@ $new=-not(Test-Path -LiteralPath $r);
 if($new){$null=New-Item -ItemType Directory -Path $r};
 if((Get-Item -LiteralPath $r -Force).Attributes -match 'ReparsePoint' -or (Get-Acl -LiteralPath $r).Sddl -notmatch '^O:(SY|BA)'){throw 'De map OfficeMigrator is niet door het systeem aangemaakt.'};
 $null=&($env:SystemRoot+'\System32\icacls.exe') $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /q;
-if((((Get-Acl -LiteralPath $r).Sddl -replace '^[^(]*','') -replace '\(A;OICI;FA;;;(SY|BA)\)','') -ne ''){throw 'De map OfficeMigrator heeft afwijkende rechten.'};
+$a=(Get-Acl -LiteralPath $r).Sddl;
+if((($a -replace '^[^(]*','') -replace '\(A;OICI;FA;;;(SY|BA)\)','') -ne ''){throw ('De map OfficeMigrator heeft afwijkende rechten: '+$a)};
 if($new -and (Get-ChildItem -LiteralPath $r -Force)){throw 'De nieuwe map OfficeMigrator was niet leeg.'};
 # Finished with exactly this package: nothing to do, and no network needed to find that out.
 if(Test-Path -LiteralPath ($r+'\done\'+$mh)){exit 0};
@@ -33,6 +34,6 @@ if((Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash -ne $bh){Remove-Item -L
 }catch{
 $m='Office-migratie niet gestart: '+$_.Exception.Message;
 $null=&($env:SystemRoot+'\System32\eventcreate.exe') /L APPLICATION /T ERROR /SO YSOfficeMigratorStart /ID 910 /D ($m -replace [string][char]34,'');
-try{@{schemaVersion=1;computer=$env:COMPUTERNAME;message=$m;languageMode=[string]$ExecutionContext.SessionState.LanguageMode;manifestHash=$mh;utc=(Get-Date -Format o)}|ConvertTo-Json|Set-Content -LiteralPath ($l+'\'+$env:COMPUTERNAME+'.start.json') -Encoding UTF8}catch{};
+try{@{schemaVersion=1;computer=$env:COMPUTERNAME;message=$m;languageMode=[string]$ExecutionContext.SessionState.LanguageMode;manifestHash=$mh;utc=(Get-Date -Format o)}|ConvertTo-Json|Set-Content -LiteralPath ($l+'\'+$env:COMPUTERNAME+'.start.json') -Encoding UTF8}catch{exit 1};
 exit 1
 }

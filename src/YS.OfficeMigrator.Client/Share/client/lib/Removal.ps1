@@ -81,7 +81,8 @@ function Get-YSOffScrubArgument {
         CLIENTALL when it knows it, ALL only when nothing of this version has to stay, otherwise a list of products.
     #>
     param([Parameter(Mandatory)] [string] $ScriptText, [Parameter(Mandatory)] $Step, [Parameter(Mandatory)] [string] $LogFolder)
-    $knows = { param($word) $ScriptText -match ('"' + [regex]::Escape($word) + '"') }
+    $quoted = @([regex]::Matches($ScriptText, '(?<=")[^"\s]+(?=")') | ForEach-Object { $_.Value })
+    $knows = { param($word) $quoted -contains $word }
     $target = if ($Step.all -and (& $knows 'CLIENTALL')) { 'CLIENTALL' }
     elseif ($Step.all -and (& $knows 'ALL')) { 'ALL' }
     elseif (-not $Step.all -and $Step.kind -eq 'msi') { @($Step.products) -join ',' }

@@ -409,7 +409,7 @@ function Invoke-YSRemovePhase {
     foreach ($step in @($state.plan.remove)) {
         $number++
         if ($step.done) { continue }
-        Update-YSProgress -Text "Oude versie verwijderen: $($step.title) ($number van $total)" -Step 1
+        Show-YSProgress -Text "Oude versie verwijderen: $($step.title) ($number van $total)" -Step 1
         $result = Invoke-YSRemovalStep -Step $step -Permit $permit
         $step.done = [bool]$result.done
         if ($result.reboot) { $state.reboot.needed = $true }
@@ -495,7 +495,7 @@ function Invoke-YSInstallPhase {
     }
 
     $state.installAttempts = [int]$state.installAttempts + 1
-    Update-YSProgress -Text 'Microsoft 365 installeren' -Step 2
+    Show-YSProgress -Text 'Microsoft 365 installeren' -Step 2
     try {
         # Two attempts per source: when the files are fine but the installation is not, the other source gets its turn.
         if ($state.installAttempts -gt 2 -and $state.installAttempts % 2 -eq 1) { $state.source = $null }
@@ -530,14 +530,14 @@ function New-YSInstallFailure {
             $status = 'critical'
             Write-YSEvent -Message "Deze machine heeft op dit moment geen Office. $Message" -Level error -EventId 940
         }
-        Update-YSProgress -Text 'Het installeren duurt langer dan verwacht. We proberen het automatisch opnieuw.' -Step 2
+        Show-YSProgress -Text 'Het installeren duurt langer dan verwacht. We proberen het automatisch opnieuw.' -Step 2
     }
     New-YSOutcome -Type retry -Phase install -Status $status -Code 'INSTALL' -Message $Message
 }
 
 function Invoke-YSVerifyPhase {
     $state = $script:Context.State
-    Update-YSProgress -Text 'Controleren of alles goed staat' -Step 3
+    Show-YSProgress -Text 'Controleren of alles goed staat' -Step 3
     $products = @((Get-YSInventory).products)
     $state.after = $products
     $install = $state.plan.install
@@ -560,7 +560,7 @@ function Invoke-YSReportPhase {
     $restart = $script:Context.Settings.user.restart
     if (($restart -eq 'always' -or ($restart -eq 'ifNeeded' -and $state.reboot.needed)) -and -not $state.finalRebootDone) {
         $state.finalRebootDone = $true
-        Update-YSProgress -Text 'Klaar. De computer moet nog opnieuw opstarten.' -Step 4
+        Show-YSProgress -Text 'Klaar. De computer moet nog opnieuw opstarten.' -Step 4
         return Request-YSReboot -Next 'report'
     }
     if ($state.reboot.needed -and $restart -ne 'always') { Add-YSTimeline 'Bij de volgende herstart ruimt Windows de laatste bestanden op.' }
@@ -585,7 +585,7 @@ function Complete-YSMigration {
     $level = @{ failed = 'error'; attention = 'warning' }[$Status]
     if (-not $level) { $level = 'info' }
     Add-YSTimeline $Message -Level $level -EventId $(if ($Status -eq 'failed') { 930 } else { 902 })
-    if ($state.removalStarted) { Update-YSProgress -Text $(if ($Status -eq 'failed') { 'Het is niet helemaal gelukt. De beheerder weet ervan.' } else { 'Klaar. U kunt Office weer gebruiken.' }) -Step 4 -Finished }
+    if ($state.removalStarted) { Show-YSProgress -Text $(if ($Status -eq 'failed') { 'Het is niet helemaal gelukt. De beheerder weet ervan.' } else { 'Klaar. U kunt Office weer gebruiken.' }) -Step 4 -Finished }
     Save-YSState
     $state.statusSent = [bool](Send-YSStatus)
     Save-YSState

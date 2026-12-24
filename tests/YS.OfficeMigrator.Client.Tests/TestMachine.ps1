@@ -313,7 +313,7 @@ function Initialize-TestMocks {
         if ($answer -eq 10) { $global:Machine.Apps = @() }
         $answer
     }
-    Mock -ModuleName YSOfficeMigrator Update-YSProgress { }
+    Mock -ModuleName YSOfficeMigrator Show-YSProgress { }
     Mock -ModuleName YSOfficeMigrator Remove-YSStorePackage { $global:Machine.Store.Clear() }
     Mock -ModuleName YSOfficeMigrator Unregister-YSClientTask { $global:Machine.TaskRemoved = $true }
     # Every program is there as soon as Click-to-Run is installed.

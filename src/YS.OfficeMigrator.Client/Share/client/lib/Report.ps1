@@ -13,6 +13,8 @@ function ConvertTo-YSStatus {
     }
     $names = @{ running = 'Running'; waiting = 'Waiting'; completed = 'Completed'; inventoried = 'Inventoried'; attention = 'Attention'; failed = 'Failed'; critical = 'Critical' }
     $phase = { param($value) if ($value) { $value.Substring(0, 1).ToUpperInvariant() + $value.Substring(1) } }
+    $lastError = if ($State.lastError) { [ordered]@{ code = $State.lastError.code; message = $State.lastError.message; phase = & $phase $State.lastError.phase } } else { $null }
+    $os = if ($OperatingSystem) { [ordered]@{ name = $OperatingSystem.name; build = $OperatingSystem.build; productType = $OperatingSystem.productType } } else { $null }
     [pscustomobject][ordered]@{
         schemaVersion  = 1
         computer       = $env:COMPUTERNAME
@@ -21,7 +23,7 @@ function ConvertTo-YSStatus {
         state          = $names[$State.status]
         phase          = & $phase $State.phase
         message        = $State.message
-        lastError      = if ($State.lastError) { [ordered]@{ code = $State.lastError.code; message = $State.lastError.message; phase = & $phase $State.lastError.phase } }
+        lastError      = $lastError
         updatedUtc     = Format-YSUtc (Get-YSUtcNow)
         startedUtc     = Format-YSUtc (ConvertTo-YSUtc $State.startedUtc)
         completedUtc   = Format-YSUtc (ConvertTo-YSUtc $State.completedUtc)
@@ -30,7 +32,7 @@ function ConvertTo-YSStatus {
         deferralsUsed  = [int]$State.user.deferralsUsed
         removalStarted = [bool]$State.removalStarted
         dryRun         = [bool]$script:Context.DryRun
-        os             = if ($OperatingSystem) { [ordered]@{ name = $OperatingSystem.name; build = $OperatingSystem.build; productType = $OperatingSystem.productType } }
+        os             = $os
         before         = @(& $export $State.before)
         after          = @(& $export $State.after)
         addIns32       = @($State.addIns32)

@@ -8,14 +8,17 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [ValidateSet('Prompt', 'Final', 'Restart', 'Progress')] [string] $Mode,
-    [string] $DataPath = (Join-Path $PSScriptRoot 'dialog.json'),
+    [string] $DataPath,
     # Builds the window, lets it draw itself and closes it again. Used by the automated tests.
     [switch] $SelfTest
 )
 
 $ErrorActionPreference = 'Stop'
+# Not as a default value: with -File, Windows PowerShell 5.1 fills in the parameters before it knows $PSScriptRoot.
+if (-not $DataPath) { $DataPath = Join-Path $PSScriptRoot 'dialog.json' }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $script:answer = 13
+$script:closeWhenDrawn = [bool]$SelfTest
 
 function Read-DialogData {
     # Share everything, so SYSTEM can replace the file while this window reads it.
@@ -254,7 +257,7 @@ $ui.CloseApps.Add_Click({
         foreach ($process in Get-OpenApp) { $null = $process.CloseMainWindow() }
     })
 $ui.Header.Add_MouseLeftButtonDown({ $window.DragMove() })
-$window.Add_Closing({ param($sender, $e) if (-not $script:mayClose) { $e.Cancel = $true } })
+$window.Add_Closing({ param($source, $e) $null = $source; if (-not $script:mayClose) { $e.Cancel = $true } })
 
 $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(1)
@@ -292,7 +295,7 @@ $timer.Add_Tick({
     })
 
 $window.Add_ContentRendered({
-        if ($SelfTest) { Close-Dialog 10 }
+        if ($script:closeWhenDrawn) { Close-Dialog 10 }
     })
 $timer.Start()
 $null = $window.ShowDialog()

@@ -32,6 +32,8 @@ Describe '<Name>' -ForEach $files {
         $kinds = @($tokens | ForEach-Object { [string]$_.Kind })
         foreach ($kind in 'QuestionQuestion', 'QuestionQuestionEquals', 'QuestionDot', 'QuestionLBracket', 'AndAnd', 'OrOr') { $kinds | Should -Not -Contain $kind }
         $ast.FindAll({ param($node) $node.GetType().Name -eq 'TernaryExpressionAst' }, $true) | Should -BeNullOrEmpty
+        # Empty there when the script is started with -File.
+        [string]$ast.ParamBlock | Should -Not -Match 'PSScriptRoot'
     }
 }
 

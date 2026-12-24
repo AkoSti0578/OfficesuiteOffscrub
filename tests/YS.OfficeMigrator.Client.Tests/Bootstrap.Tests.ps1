@@ -122,7 +122,7 @@ Describe 'Command in the GPO task' -Skip:(-not ($PSVersionTable.PSEdition -eq 'D
             $lines = Get-Content (Join-Path $script:ClientRoot 'Gpo/TaskStub.ps1') | Where-Object { $_ -notmatch '^\s*#' }
             $command = ($lines -join '').Replace('__SHARE__', $share).Replace('__LOG__', $log).Replace('__BOOTSTRAPHASH__', $BootstrapHash).Replace('__MANIFESTHASH__', 'B' * 64)
             $info = New-Object Diagnostics.ProcessStartInfo("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"$command`"")
-            $info.UseShellExecute = $false; $info.EnvironmentVariables['ProgramData'] = $data
+            $info.UseShellExecute = $false; $info.EnvironmentVariables['ProgramData'] = $data; $info.EnvironmentVariables.Remove('PSModulePath')
             $process = [Diagnostics.Process]::Start($info); $process.WaitForExit(); $process.ExitCode
         }
     }

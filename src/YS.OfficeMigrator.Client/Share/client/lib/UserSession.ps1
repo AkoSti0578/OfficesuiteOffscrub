@@ -41,14 +41,15 @@ function Get-YSUserDecision {
     $user = $script:Context.Settings.user
     $deadline = ConvertTo-YSLocal $user.deadline
     $overdue = $null -ne $deadline -and $Now -ge $deadline
+    $left = [math]::Max(0, $user.maxDeferrals - $DeferralsUsed)
     $decide = {
         param($action, $until, $reason)
         # Never sleep past the deadline.
         if ($until -and $deadline -and -not $overdue -and $until -gt $deadline) { $until = $deadline }
         [pscustomobject]@{
             action = $action; until = $until; reason = $reason; overdue = $overdue
-            canPostpone = $action -eq 'prompt' -and ($user.behaviour -ne 'notify' -or $DeferralsUsed -lt $user.maxDeferrals)
-            left = [math]::Max(0, $user.maxDeferrals - $DeferralsUsed)
+            canPostpone = $action -eq 'prompt' -and ($user.behaviour -ne 'notify' -or $left -gt 0)
+            left = $left
         }
     }
 
@@ -232,7 +233,7 @@ function Send-YSPlainMessage {
     }
 }
 
-function Update-YSProgress {
+function Show-YSProgress {
     <#
     .SYNOPSIS
         Keeps signed-in users informed while Office is being replaced. Never lets a failing window stop the migration.
