@@ -52,6 +52,7 @@ Deze repository is openbaar. Er staan geen klantgegevens in en dat moet zo blijv
 | `Core` zonder Windows-afhankelijkheden | Modellen, validatie en generatoren zijn zo op elk systeem te testen. |
 | Eén `catalog.json` voor app en client | Productnamen, GUID's en regels kunnen niet uit elkaar lopen. |
 | Vaste clientscripts, instellingen in `settings.json` | Er wordt geen PowerShell gegenereerd. Daardoor zijn de scripts te lezen, te testen en te ondertekenen. |
+| Taak en clientscripts laden alleen modules van Windows zelf (`$PSHOME\Modules`) | Sommige software overschrijft `PSModulePath` op de machine. Dan ontbreken basisopdrachten zoals `Get-FileHash`, of laadt SYSTEM modules uit een map waar anderen in mogen schrijven. |
 | Get Help en ODT worden bij het genereren gedownload | Alleen via HTTPS van Microsoft, en alleen met een geldige handtekening van Microsoft. |
 | Vervaldatum van Get Help, als die er is = vroegste aannemelijke datum + 90 dagen | Liever een week te vroeg waarschuwen dan een engine die niet meer start. |
 | Aparte shares voor pakket en log | Computers schrijven in de log. Dat hoort niet bij bestanden die als SYSTEM draaien. |

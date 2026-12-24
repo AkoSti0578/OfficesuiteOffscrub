@@ -14,6 +14,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 # Not as a default value: with -File, Windows PowerShell 5.1 fills in the parameters before it knows $PSScriptRoot.
 if (-not $DataPath) { $DataPath = Join-Path $PSScriptRoot 'dialog.json' }
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase

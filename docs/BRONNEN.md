@@ -104,5 +104,6 @@ Gelezen op 24 december 2026 in het programma dat Microsoft die dag aanbood: `Get
 
 | Gegeven | Bron | Als het anders blijkt |
 |---|---|---|
+| `PSModulePath` van de machine bepaalt waar Windows PowerShell zijn modules zoekt. Staat de map van Windows er niet in, of een andere map ervoor, dan ontbreken basisopdrachten | ✔ [about_PSModulePath](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_psmodulepath) en een test op Windows | De taak en de clientscripts zetten de variabele zelf |
 | Windows Enterprise multi-session meldt zich als server (ProductType 3) | ✔ [Multi-session FAQ](https://learn.microsoft.com/en-us/azure/virtual-desktop/windows-multisession-faq) | |
 | EditionID `ServerRdsh` en `TerminalServerMode` om session hosts te herkennen | ◐ | Servers worden standaard overgeslagen, dus ook niet-herkende session hosts |

@@ -4,6 +4,8 @@
 #  - only cmdlets, property reads and core types, so it also runs in Constrained Language Mode;
 #  - it does nothing but build a trusted folder, fetch the bootstrap, check its hash and start it.
 $ErrorActionPreference='Stop';
+# Only the modules of Windows itself. A wrong or writable folder in the variable of the machine must not matter to SYSTEM.
+$env:PSModulePath=$PSHOME+'\Modules';
 $s='__SHARE__';
 $l='__LOG__';
 $bh='__BOOTSTRAPHASH__';

@@ -46,6 +46,8 @@ public sealed class ScriptSigner(string toolFolder) : IScriptSigner
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
             };
+            // Started from PowerShell 7, this app would pass on a module path that Windows PowerShell cannot use.
+            start.Environment.Remove("PSModulePath");
             foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", Path.Combine(toolFolder, "Sign-Scripts.ps1"), "-ListPath", list, "-Thumbprint", thumbprint })
             {
                 start.ArgumentList.Add(argument);

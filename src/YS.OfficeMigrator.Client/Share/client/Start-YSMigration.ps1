@@ -24,6 +24,10 @@ if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
     throw "PowerShell draait hier in $($ExecutionContext.SessionState.LanguageMode). Laat de scripts toe in AppLocker of App Control, of onderteken het pakket."
 }
 
+# Only the modules of Windows itself. A wrong or writable folder in the variable of the machine must not matter to SYSTEM.
+$modulePath = $env:PSModulePath
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
+
 # Not as a default value: with -File, Windows PowerShell 5.1 fills in the parameters before it knows $PSScriptRoot.
 if (-not $PackagePath) { $PackagePath = Split-Path $PSScriptRoot -Parent }
 if (-not $WorkFolder) {
@@ -67,4 +71,5 @@ try {
 finally {
     if ($owned) { $mutex.ReleaseMutex() }
     $mutex.Dispose()
+    $env:PSModulePath = $modulePath
 }

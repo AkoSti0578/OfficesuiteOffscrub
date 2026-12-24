@@ -127,11 +127,12 @@ Describe 'Command in the GPO task' -Skip:(-not ($PSVersionTable.PSEdition -eq 'D
         $null = & "$env:SystemRoot\System32\icacls.exe" $data /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-3-0:(OI)(CI)(IO)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-5-32-545:(CI)(WD,AD,WEA,WA)' /q
         [IO.File]::WriteAllText((Join-Path $share 'bootstrap.ps1'), 'param($SharePath, $LogPath, $ManifestHash) [IO.File]::WriteAllText("$LogPath\started.txt", "$SharePath|$ManifestHash")')
         $hash = (Get-FileHash (Join-Path $share 'bootstrap.ps1')).Hash
+        $modulePath = $env:PSModulePath
         function Invoke-Stub([string] $BootstrapHash = $hash) {
             $lines = Get-Content (Join-Path $script:ClientRoot 'Gpo/TaskStub.ps1') | Where-Object { $_ -notmatch '^\s*#' }
             $command = ($lines -join '').Replace('__SHARE__', $share).Replace('__LOG__', $log).Replace('__BOOTSTRAPHASH__', $BootstrapHash).Replace('__MANIFESTHASH__', 'B' * 64)
             $info = New-Object Diagnostics.ProcessStartInfo("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"$command`"")
-            $info.UseShellExecute = $false; $info.EnvironmentVariables['ProgramData'] = $data; $info.EnvironmentVariables.Remove('PSModulePath')
+            $info.UseShellExecute = $false; $info.EnvironmentVariables['ProgramData'] = $data; $info.EnvironmentVariables['PSModulePath'] = $modulePath
             $process = [Diagnostics.Process]::Start($info); $process.WaitForExit(); $process.ExitCode
         }
     }
@@ -144,6 +145,16 @@ Describe 'Command in the GPO task' -Skip:(-not ($PSVersionTable.PSEdition -eq 'D
         $acl | Should -Match 'D:PAI?'
         ([regex]::Matches($acl, '\(A;')).Count | Should -Be 2
         Invoke-Stub | Should -Be 0
+    }
+
+    It 'does not depend on the module path of the machine' {
+        # Some software overwrites this variable, and PowerShell 7 passes on its own.
+        $modulePath = Join-Path $folder 'modules'
+        $null = New-Item -ItemType Directory "$modulePath\Microsoft.PowerShell.Utility"
+        [IO.File]::WriteAllText("$modulePath\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psm1", "[IO.File]::WriteAllText('$log\planted.txt', 'x')")
+        Invoke-Stub | Should -Be 0
+        Test-Path "$log\started.txt" | Should -BeTrue
+        Test-Path "$log\planted.txt" | Should -BeFalse
     }
 
     It 'does not start a bootstrap that was changed' {
