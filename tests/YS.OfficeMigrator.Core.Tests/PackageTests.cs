@@ -31,7 +31,7 @@ public sealed class PackageTests : IDisposable
     public void Settings_match_reference()
     {
         var facts = new PackageFacts(Guid.Parse("44444444-4444-4444-4444-444444444444"), new DateTime(2026, 12, 14, 9, 0, 0, DateTimeKind.Utc),
-            new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc), SourceVersion: "16.0.19426.20218");
+            new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc), SourceVersion: "16.0.19426.20218", GetHelpSelectsVersion: true);
         var p = Sample.Valid(x =>
         {
             x.Install.Visio = OptionalProductMode.WhereInstalled;
@@ -109,12 +109,71 @@ public sealed class PackageTests : IDisposable
         await Assert.ThrowsAsync<PackageException>(() => Build(Sample.Valid(p => p.Install.Channel = "SemiAnnual")));
 
     [Fact]
-    public async Task Missing_offscrub_scripts_are_reported()
+    public async Task Missing_offscrub_scripts_block_only_the_engine_that_needs_them()
     {
         File.Delete(Path.Combine(_payload.OffScrub, "OffScrub10.vbs"));
-        await Assert.ThrowsAsync<PackageException>(() => Build(Sample.Valid()));
-        // With Get Help only, they are not needed.
-        await Build(Sample.Valid(p => { p.Removal.Engine = RemovalEngine.GetHelp; p.Removal.Releases.Set("msi-2003", false); }));
+        await Assert.ThrowsAsync<PackageException>(() => Build(Sample.Valid(p => p.Removal.Engine = RemovalEngine.OffScrub)));
+
+        // Otherwise the uninstall program of Office itself does the work, and the package says so.
+        var layout = new PackageLayout((await Build(Sample.Valid())).Folder);
+        Assert.False(Directory.Exists(layout.OffScrub));
+        Assert.False((bool)JsonNode.Parse(await File.ReadAllTextAsync(layout.Settings))!["engines"]!["offScrub"]!);
+        Assert.Contains("Het verwijderprogramma van Office zelf, dan Get Help", await File.ReadAllTextAsync(layout.Readme));
+        await AssertTrustChain(layout);
+    }
+
+    [Fact]
+    public async Task Get_help_without_an_end_date_is_recorded_as_such()
+    {
+        _tools.GetHelpExpires = false;
+        var result = await Build(Sample.Valid());
+        var layout = new PackageLayout(result.Folder);
+        var engines = JsonNode.Parse(await File.ReadAllTextAsync(layout.Settings))!["engines"]!;
+        Assert.True((bool)engines["getHelp"]!);
+        Assert.False((bool)engines["getHelpSelectsVersion"]!);
+        Assert.Null(engines["getHelpExpiresUtc"]);
+        Assert.Contains(result.Notes, n => n.Contains("16 november 2026") && n.Contains("alle Office-producten"));
+        var html = await File.ReadAllTextAsync(layout.Readme);
+        Assert.Contains("geen vervaldatum", html);
+        Assert.DoesNotContain("Ververs dit pakket", html);
+    }
+
+    [Fact]
+    public async Task Package_does_not_depend_on_get_help_unless_it_is_the_only_engine()
+    {
+        _tools.GetHelpFails = true;
+        var result = await Build(Sample.Valid());
+        var layout = new PackageLayout(result.Folder);
+        Assert.False(Directory.Exists(layout.GetHelp));
+        Assert.False((bool)JsonNode.Parse(await File.ReadAllTextAsync(layout.Settings))!["engines"]!["getHelp"]!);
+        Assert.Contains(result.Notes, n => n.Contains("laatste redmiddel"));
+        await Assert.ThrowsAsync<PackageException>(() => Build(Sample.Valid(p => { p.Removal.Engine = RemovalEngine.GetHelp; p.Removal.Releases.Set("msi-2003", false); })));
+    }
+
+    [Fact]
+    public async Task Refresh_keeps_the_old_get_help_when_there_is_no_new_one()
+    {
+        var built = await Build(Sample.Valid());
+        _tools.GetHelpFails = true;
+        var refreshed = await Builder().RefreshAsync(built.Folder, new Progress<BuildProgress>(), CancellationToken.None);
+        var layout = new PackageLayout(built.Folder);
+        var engines = JsonNode.Parse(await File.ReadAllTextAsync(layout.Settings))!["engines"]!;
+        Assert.True((bool)engines["getHelp"]!);
+        Assert.True((bool)engines["getHelpSelectsVersion"]!);
+        Assert.Equal("2027-02-14T08:00:00Z", (string)engines["getHelpExpiresUtc"]!);
+        Assert.Contains(refreshed.Notes, n => n.Contains("Get Help kon niet"));
+        await AssertTrustChain(layout);
+    }
+
+    [Theory]
+    [InlineData("GetHelpCmd.exe", "-officeversion", 0, true)]
+    [InlineData("GetHelpCmd.dll", "-OfficeVersion", 1, true)]
+    [InlineData("GetHelpCmd.exe", "officeVersion", 0, false)]
+    public void The_program_decides_whether_it_can_choose_a_version(string file, string text, int offset, bool expected)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "gh")).FullName;
+        File.WriteAllBytes(Path.Combine(folder, file), [.. new byte[offset], .. System.Text.Encoding.Unicode.GetBytes("xx" + text + "xx")]);
+        Assert.Equal(expected, GetHelpExpiry.SelectsVersion(folder));
     }
 
     [Fact]
@@ -250,6 +309,11 @@ public sealed class PackageTests : IDisposable
 
         public bool Fail { get; set; }
 
+        public bool GetHelpFails { get; set; }
+
+        /// <summary>False for the builds that Microsoft offers at the end of 2026.</summary>
+        public bool GetHelpExpires { get; set; } = true;
+
         public string Version { get; set; } = "1";
 
         public Task<OdtFile> GetOdtAsync(IProgress<BuildProgress> progress, CancellationToken cancel)
@@ -261,11 +325,16 @@ public sealed class PackageTests : IDisposable
 
         public Task<GetHelpFiles> GetGetHelpAsync(bool forceDownload, IProgress<BuildProgress> progress, CancellationToken cancel)
         {
+            if (GetHelpFails)
+            {
+                throw new PackageException("Get Help is weg.", "");
+            }
+
             ThrowIfFailing();
             var file = Path.Combine(folder, "gethelp", "GetHelpCmd.exe");
             Write(file, "get help " + Version);
             File.SetLastWriteTimeUtc(file, Built);
-            return Task.FromResult(new GetHelpFiles(Path.GetDirectoryName(file)!, Version, Built, GetHelpExpiry.Expiry(Built)));
+            return Task.FromResult(new GetHelpFiles(Path.GetDirectoryName(file)!, Version, Built, GetHelpExpires ? GetHelpExpiry.Expiry(Built) : null, GetHelpExpires));
         }
 
         public Task<string> DownloadAsync(string setupPath, string configurationXml, string sourcePath, IReadOnlyList<string> languages,

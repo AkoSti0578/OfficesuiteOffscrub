@@ -113,6 +113,7 @@
   "engines": {
     "offScrub": true,
     "getHelp": true,
+    "getHelpSelectsVersion": true,
     "getHelpExpiresUtc": "2027-03-01T00:00:00Z"
   }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using YS.OfficeMigrator.Core.Generators;
@@ -21,6 +22,7 @@ public sealed class PackageBuilder(
     TimeProvider? time = null)
 {
     private static readonly UTF8Encoding Utf8Bom = new(encoderShouldEmitUTF8Identifier: true);
+    private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>Folder with OffScrub scripts the engineer supplied, when they are not part of the installation.</summary>
@@ -89,7 +91,8 @@ public sealed class PackageBuilder(
         var now = _time.GetUtcNow().UtcDateTime;
 
         // Everything that can fail on the network happens before the first file of the package is touched.
-        var getHelp = NeedsGetHelp(profile) ? await tools.GetGetHelpAsync(forceDownload: true, progress, cancel).ConfigureAwait(false) : null;
+        List<string> notes = [];
+        var getHelp = NeedsGetHelp(profile) ? await TryGetHelpAsync(profile, forceDownload: true, notes, progress, cancel).ConfigureAwait(false) : null;
         var odt = NeedsOdt(profile) ? await tools.GetOdtAsync(progress, cancel).ConfigureAwait(false) : null;
 
         progress.Report(new BuildProgress("Pakket bijwerken"));
@@ -108,21 +111,25 @@ public sealed class PackageBuilder(
             File.Copy(odt.SetupPath, layout.OdtSetup, overwrite: true);
         }
 
-        var facts = new PackageFacts(previous.PackageId, now, getHelp?.ExpiresUtc,
+        // A copy that could not be renewed stays, with what was already known about it.
+        var known = settings["engines"];
+        var facts = new PackageFacts(previous.PackageId, now,
+            getHelp is null ? (string?)known?["getHelpExpiresUtc"] is { Length: > 0 } text ? DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal) : null : getHelp.ExpiresUtc,
             HasOffScrub: Directory.Exists(layout.OffScrub),
-            HasGetHelp: getHelp is not null,
+            HasGetHelp: Directory.Exists(layout.GetHelp),
+            GetHelpSelectsVersion: getHelp?.SelectsVersion ?? (bool?)known?["getHelpSelectsVersion"] ?? false,
             SourceVersion: (string?)settings["install"]?["sourceVersion"],
             HasCustomerLogo: File.Exists(Path.Combine(layout.Share, "client", "customer-logo.png")));
 
         // The Office files are gigabytes and did not change; their recorded hash is reused when the size still matches.
-        var known = previous.Files.Where(f => f.Group == "source").ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+        var sources = previous.Files.Where(f => f.Group == "source").ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
         string? KnownHash(string path) =>
-            known.TryGetValue(path, out var file) && new FileInfo(Path.Combine(layout.Share, path.Replace('\\', Path.DirectorySeparatorChar))).Length == file.Size
+            sources.TryGetValue(path, out var file) && new FileInfo(Path.Combine(layout.Share, path.Replace('\\', Path.DirectorySeparatorChar))).Length == file.Size
                 ? file.Sha256 : null;
 
         await WriteGeneratedFilesAsync(profile, layout, facts, resign: true, KnownHash, progress, cancel).ConfigureAwait(false);
         return new PackageResult(folder, await PackageManifest.HashAsync(layout.Manifest, cancel).ConfigureAwait(false), facts.GetHelpExpiresUtc, facts.SourceVersion,
-            ["De hashes zijn veranderd. Zet 1_Share opnieuw op de share en importeer daarna meteen de GPO opnieuw. Tot die tijd starten machines niet: de oude GPO weigert het nieuwe pakket."]);
+            ["De hashes zijn veranderd. Zet 1_Share opnieuw op de share en importeer daarna meteen de GPO opnieuw. Tot die tijd starten machines niet: de oude GPO weigert het nieuwe pakket.", .. notes]);
     }
 
     public static bool NeedsGetHelp(MigrationProfile p) =>
@@ -134,6 +141,27 @@ public sealed class PackageBuilder(
     /// <summary>The ODT also removes a single Click-to-Run product when the others have to stay.</summary>
     public static bool NeedsOdt(MigrationProfile p) =>
         ProfileValidator.ChangesMachines(p) && (p.Install.Enabled || p.Removal.Enabled);
+
+    /// <summary>In "Automatisch" Get Help is only the last resort, so a package without it is better than no package.</summary>
+    private async Task<GetHelpFiles?> TryGetHelpAsync(MigrationProfile profile, bool forceDownload, List<string> notes,
+        IProgress<BuildProgress> progress, CancellationToken cancel)
+    {
+        try
+        {
+            var getHelp = await tools.GetGetHelpAsync(forceDownload, progress, cancel).ConfigureAwait(false);
+            notes.Add(getHelp.ExpiresUtc is not { } expiry
+                ? $"Get Help (gemaakt op {getHelp.BuiltUtc.ToLocalTime().ToString("d MMMM yyyy", Dutch)}) heeft geen vervaldatum. Deze versie kan geen Office-versie kiezen; de client gebruikt hem alleen waar alle Office-producten weg mogen."
+                : expiry <= _time.GetUtcNow().UtcDateTime
+                    ? $"Get Help is volgens de documentatie van Microsoft al verlopen op {expiry.ToLocalTime().ToString("d MMMM yyyy", Dutch)}. Er is geen nieuwere versie. De client gebruikt hem daarom niet."
+                    : $"Get Help {getHelp.Version} werkt tot en met {expiry.ToLocalTime().ToString("d MMMM yyyy", Dutch)}. Ververs het pakket vóór die datum.");
+            return getHelp;
+        }
+        catch (PackageException ex) when (profile.Removal.Engine == RemovalEngine.Auto)
+        {
+            notes.Add($"Get Help kon niet worden opgehaald. {ex.Message} Het is alleen een laatste redmiddel, dus het pakket werkt ook zonder.");
+            return null;
+        }
+    }
 
     private async Task<(PackageFacts Facts, List<string> Notes)> CollectAsync(MigrationProfile profile, BuildOptions options,
         PackageLayout layout, DateTime now, IProgress<BuildProgress> progress, CancellationToken cancel)
@@ -150,22 +178,22 @@ public sealed class PackageBuilder(
         if (NeedsOffScrub(profile))
         {
             var folder = payload.HasOffScrub ? payload.OffScrub : OffScrubFolder;
-            if (folder is null || PayloadLibrary.MissingOffScrubScripts(folder).Count > 0)
+            if (folder is not null && PayloadLibrary.MissingOffScrubScripts(folder).Count == 0)
+            {
+                CopyFolder(folder, layout.OffScrub);
+                facts = facts with { HasOffScrub = true };
+            }
+            else if (profile.Removal.Engine == RemovalEngine.OffScrub)
             {
                 throw new PackageException("De OffScrub-scripts ontbreken.",
-                    "Voeg ze toe onder Verwijderen > OffScrub-scripts, of kies Get Help als engine.");
+                    "Voeg ze toe onder Verwijderen > OffScrub-scripts, of zet de engine op Automatisch.");
             }
-
-            CopyFolder(folder, layout.OffScrub);
-            facts = facts with { HasOffScrub = true };
         }
 
-        if (NeedsGetHelp(profile))
+        if (NeedsGetHelp(profile) && await TryGetHelpAsync(profile, forceDownload: false, notes, progress, cancel).ConfigureAwait(false) is { } getHelp)
         {
-            var getHelp = await tools.GetGetHelpAsync(forceDownload: false, progress, cancel).ConfigureAwait(false);
             CopyFolder(getHelp.Folder, layout.GetHelp, keepDates: true);
-            facts = facts with { HasGetHelp = true, GetHelpExpiresUtc = getHelp.ExpiresUtc };
-            notes.Add($"Get Help {getHelp.Version} werkt tot en met {getHelp.ExpiresUtc.ToLocalTime():d MMMM yyyy}. Ververs het pakket vóór die datum.");
+            facts = facts with { HasGetHelp = true, GetHelpExpiresUtc = getHelp.ExpiresUtc, GetHelpSelectsVersion = getHelp.SelectsVersion };
         }
 
         if (NeedsOdt(profile))

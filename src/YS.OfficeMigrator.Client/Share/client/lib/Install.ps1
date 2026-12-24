@@ -12,12 +12,13 @@ function ConvertFrom-YSSetupExitCode {
 }
 
 function Invoke-YSOfficeSetup {
-    param([Parameter(Mandatory)] $InstallPlan, [Parameter(Mandatory)] $Source)
+    param([Parameter(Mandatory)] $InstallPlan, [Parameter(Mandatory)] $Source, [int] $Attempt = 1)
     $check = Test-YSOfficeSource -InstallPlan $InstallPlan -Kind $Source.kind
     if (-not $check.ok) { throw "De installatiebestanden zijn niet in orde: $($check.reason)" }
     $setup = Get-YSPackageFile 'ODT\setup.exe'
     $configuration = Join-Path $script:Context.StateFolder 'configure.xml'
-    [IO.File]::WriteAllText($configuration, (New-YSConfiguration -InstallPlan $InstallPlan -Purpose Configure -SourcePath $Source.path -Version $check.version))
+    # The deployment tool gives up completely when it cannot remove an old MSI version. One try with that safety net is enough.
+    [IO.File]::WriteAllText($configuration, (New-YSConfiguration -InstallPlan $InstallPlan -Purpose Configure -SourcePath $Source.path -Version $check.version -WithoutRemoveMsi:($Attempt -gt 1)))
     $null = Stop-YSOfficeProcess
     $result = Invoke-YSProcess -FilePath $setup -Arguments ('/configure "{0}"' -f $configuration) -TimeoutMinutes 180
     ConvertFrom-YSSetupExitCode -Code $result.ExitCode

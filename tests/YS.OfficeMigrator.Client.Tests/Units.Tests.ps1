@@ -15,7 +15,7 @@ BeforeAll {
         @(InModuleScope YSOfficeMigrator { (Get-YSInventory).products })
     }
     function Get-Plan([object[]] $Products, [hashtable] $Capabilities = @{}, [string] $Language = 'nl-nl', [string[]] $Template = @('O365ProPlusRetail')) {
-        $all = @{ offScrub = $true; offScrubReason = ''; getHelp = $true; getHelpReason = '' }
+        $all = @{ offScrub = $true; offScrubReason = ''; getHelp = $true; getHelpReason = ''; getHelpSelectsVersion = $false }
         foreach ($key in $Capabilities.Keys) { $all[$key] = $Capabilities[$key] }
         InModuleScope YSOfficeMigrator -Parameters @{ p = $Products; c = [pscustomobject]$all; l = $Language; t = $Template } { New-YSPlan -Products $p -Capabilities $c -SystemLanguage $l -TemplateProducts $t }
     }
@@ -111,7 +111,7 @@ Describe 'Plan' {
         $plan = Get-Plan $products
         $plan.remove[0].all | Should -BeFalse
         $plan.remove[0].products | Should -Be 'PROPLUS'
-        $plan.remove[0].engines | Should -Be 'offscrub'
+        $plan.remove[0].engines | Should -Be 'offscrub', 'office'
         $plan.notes -match 'SharePoint' | Should -Not -BeNullOrEmpty
     }
 
@@ -155,10 +155,30 @@ Describe 'Plan' {
             New-MsiOffice -Major 14 -SetupId PROPLUS -Sku 0011 -Name 'Office 2010' -Architecture x64
             New-UninstallEntry '{90140000-00D1-0409-1000-0000000FF1CE}' 'Access database engine 2010' '14.0.7015.1000'
         )
-        (Get-Plan $products).remove[0].engines | Should -Be 'offscrub'
-        $plan = Get-Plan $products -Capabilities @{ offScrub = $false; offScrubReason = 'VBScript werkt niet op deze machine' }
-        $plan.action | Should -Be 'blocked'
-        $plan.blocked -join ' ' | Should -Match 'producten verwijderen die moeten blijven'
+        (Get-Plan $products).remove[0].engines | Should -Be 'offscrub', 'office'
+        Use-Settings (New-TestSettings -Removal @{ engine = 'getHelp' })
+        foreach ($selects in $true, $false) {
+            $plan = Get-Plan $products -Capabilities @{ getHelpSelectsVersion = $selects }
+            $plan.action | Should -Be 'blocked'
+            $plan.blocked -join ' ' | Should -Match 'producten verwijderen die moeten blijven'
+        }
+    }
+
+    It 'uses a Get Help that cannot choose a version only when nothing at all has to stay' {
+        $office = New-MsiOffice -Major 14 -SetupId PROPLUS -Sku 0011 -Name 'Office 2010'
+        $engine = New-UninstallEntry '{90160000-00D1-0409-1000-0000000FF1CE}' 'Access database engine 2016' '16.0.4519.1000'
+        (Get-Plan (Get-Products -Msi $office)).remove[0].engines | Should -Be 'offscrub', 'office', 'gethelp'
+        $products = Get-Products -Msi (@($office) + @($engine))
+        (Get-Plan $products).remove[0].engines | Should -Be 'offscrub', 'office'
+        (Get-Plan $products -Capabilities @{ getHelpSelectsVersion = $true }).remove[0].engines | Should -Be 'offscrub', 'office', 'gethelp'
+    }
+
+    It 'uses only what the engineer chose: <Setting> gives <Expected>' -ForEach @(
+        @{ Setting = 'offScrub'; Expected = @('offscrub') }, @{ Setting = 'getHelp'; Expected = @('gethelp') }, @{ Setting = 'auto'; Expected = @('offscrub', 'office', 'gethelp') }
+    ) {
+        Use-Settings (New-TestSettings -Removal @{ engine = $Setting })
+        (Get-Plan (Get-Products -Msi (New-MsiOffice -Major 15 -SetupId PROPLUS -Sku 0011 -Name 'Office 2013'))).remove[0].engines | Should -Be $Expected
+        (Get-Plan (Get-Products -ClickToRun (New-ClickToRun -ProductIds 'ProPlus2019Volume'))).remove[0].engines | Should -Be $Expected
     }
 
     It 'installs when the <Name> differs' -ForEach @(
@@ -207,6 +227,42 @@ Describe 'Exit codes' {
         @{ Text = '99: something new'; Outcome = 'failed' }
     ) {
         InModuleScope YSOfficeMigrator -Parameters @{ t = $Text } { (ConvertFrom-YSGetHelpResult ([pscustomobject]@{ ExitCode = 0; TimedOut = $false; Output = "Starting...`r`n$t" })).outcome } | Should -Be $Outcome
+    }
+
+    It 'Get Help without a choice of version: <Text> means <Outcome>' -ForEach @(
+        @{ Text = "Scenario completed successfully.`r`nExecutionResultDetails: Uninstall office is running in the background."; Outcome = 'started' }
+        @{ Text = "  - Uninstall Office Scenario failed.`r`n  - Access denied"; Outcome = 'failed' }
+        @{ Text = "The scenario requires an elevated command-prompt.`r`nDiagnostic action completed."; Outcome = 'failed' }
+        @{ Text = "A catastrophic error occurred. Please check your arguments and retry.No such host is known."; Outcome = 'failed' }
+        @{ Text = "Error: Invalid command line arguments`r`nUsage: GetHelpCmd.exe [options]"; Outcome = 'failed' }
+        @{ Text = ''; Outcome = 'failed' }, @{ Text = 'Diagnostic action completed.'; Outcome = 'failed' }
+    ) {
+        $answer = InModuleScope YSOfficeMigrator -Parameters @{ t = $Text } { ConvertFrom-YSGetHelpText ([pscustomobject]@{ ExitCode = 0; TimedOut = $false; Output = $t }) }
+        $answer.outcome | Should -Be $Outcome
+        $answer.text | Should -BeOfType [string]
+    }
+
+    It 'accepts only the uninstall programs of Office: <Command>' -ForEach @(
+        @{ Command = '"C:\Program Files\Common Files\Microsoft Shared\OFFICE16\Office Setup Controller\setup.exe" /uninstall PROPLUS /dll OSETUP.DLL'; Accepted = $true }
+        @{ Command = 'C:\Program Files (x86)\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\setup.exe /uninstall OMUI.nl-nl'; Accepted = $true }
+        @{ Command = '"C:\Program Files\Microsoft Office 15\ClientX64\OfficeClickToRun.exe" scenario=install scenariosubtype=uninstall productstoremove=ProPlusRetail_nl-nl_x-none'; Accepted = $true }
+        @{ Command = '"C:\Program Files\Common Files\Microsoft Shared\OFFICE16\Office Setup Controller\setup.exe" /uninstall PROPLUS & calc.exe'; Accepted = $false }
+        @{ Command = '"C:\Users\piet\Common Files\setup.exe" /uninstall PROPLUS'; Accepted = $false }
+        @{ Command = '"C:\Users\Common Files\Microsoft Shared\OFFICE16\..\OFFICE16\Office Setup Controller\setup.exe" /uninstall PROPLUS'; Accepted = $false }
+        @{ Command = 'MsiExec.exe /X{90140000-00D1-0413-1000-0000000FF1CE}'; Accepted = $false }, @{ Command = ''; Accepted = $false }
+    ) {
+        Mock -ModuleName YSOfficeMigrator Test-YSProgramFile { $true }
+        $result = InModuleScope YSOfficeMigrator -Parameters @{ c = $Command } { Get-YSUninstallCommand $c }
+        [bool]$result | Should -Be $Accepted
+    }
+
+    It 'writes the silent uninstall as Microsoft documents it' {
+        [xml]$xml = InModuleScope YSOfficeMigrator { New-YSSilentUninstallConfig -ProductId 'PROPLUS' -LogFolder 'C:\log & co' }
+        $xml.Configuration.Product | Should -Be 'PROPLUS'
+        $xml.Configuration.Display.Level | Should -Be 'None'
+        $xml.Configuration.Display.SuppressModal | Should -Be 'Yes'
+        $xml.Configuration.Logging.Path | Should -Be 'C:\log & co'
+        @($xml.Configuration.Setting | Where-Object { $_.Id -eq 'SETUP_REBOOT' }).Value | Should -Be 'Never'
     }
 
     It 'uses the exit code of Get Help when there is no text' {

@@ -49,9 +49,10 @@ public sealed partial class MicrosoftDownloads(HttpClient http, string cacheFold
     {
         const string task = "Get Help ophalen bij Microsoft";
         var folder = Path.Combine(cacheFolder, "GetHelp");
-        if (!forceDownload && ReadGetHelp(folder) is { } cached && cached.ExpiresUtc - DateTime.UtcNow > MinimumLifetime)
+        var cached = forceDownload ? null : ReadGetHelp(folder);
+        if (cached?.ExpiresUtc - DateTime.UtcNow > MinimumLifetime)
         {
-            return cached;
+            return cached!;
         }
 
         progress.Report(new BuildProgress(task));
@@ -59,7 +60,16 @@ public sealed partial class MicrosoftDownloads(HttpClient http, string cacheFold
         var zip = Path.Combine(cacheFolder, "GetHelp.zip");
         var fresh = folder + ".nieuw";
         DeleteFolder(fresh);
-        await DownloadAsync(GetHelpUrl, zip, task, progress, cancel).ConfigureAwait(false);
+        try
+        {
+            await DownloadAsync(GetHelpUrl, zip, task, progress, cancel).ConfigureAwait(false);
+        }
+        catch (PackageException) when (cached is { ExpiresUtc: null })
+        {
+            // Nothing newer can be fetched now, and this one does not expire.
+            return cached;
+        }
+
         try
         {
             Extract(zip, fresh);
@@ -71,7 +81,7 @@ public sealed partial class MicrosoftDownloads(HttpClient http, string cacheFold
 
         File.Delete(zip);
         var executable = Directory.EnumerateFiles(fresh, GetHelpExe, SearchOption.AllDirectories).FirstOrDefault()
-            ?? throw new PackageException("In de download van Microsoft zit geen GetHelpCmd.exe.", "Microsoft heeft de opzet veranderd. Kies tijdelijk OffScrub als engine.");
+            ?? throw new PackageException("In de download van Microsoft zit geen GetHelpCmd.exe.", "Microsoft heeft de opzet veranderd. Zet de engine op Automatisch; dan is Get Help niet nodig.");
         RequireMicrosoft(executable, GetHelpExe);
         DeleteFolder(folder);
         // The program must be in the root of the folder; the client starts it from there.
@@ -96,7 +106,8 @@ public sealed partial class MicrosoftDownloads(HttpClient http, string cacheFold
         }
 
         var built = GetHelpExpiry.BuildDate(DateTime.UtcNow, linked, Verify(executable.FullName)?.SignedUtc, executable.CreationTimeUtc, executable.LastWriteTimeUtc);
-        return new GetHelpFiles(folder, FileVersionInfo.GetVersionInfo(executable.FullName).FileVersion ?? "", built, GetHelpExpiry.Expiry(built));
+        var selectsVersion = GetHelpExpiry.SelectsVersion(folder);
+        return new GetHelpFiles(folder, FileVersionInfo.GetVersionInfo(executable.FullName).FileVersion ?? "", built, selectsVersion ? GetHelpExpiry.Expiry(built) : null, selectsVersion);
     }
 
     /// <summary>Unpacks with the dates from the zip, because "created today" would hide the real age.</summary>

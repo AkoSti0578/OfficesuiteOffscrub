@@ -100,11 +100,14 @@ function Get-YSEngineOrder {
     param(
         [Parameter(Mandatory)] $Capabilities,
         [bool] $OffScrubPossible,
+        [bool] $OfficePossible,
         [bool] $GetHelpPossible
     )
     $setting = $script:Context.Settings.removal.engine
     $order = @()
     if ($setting -ne 'getHelp' -and $OffScrubPossible -and $Capabilities.offScrub) { $order += 'offscrub' }
+    # What came with the product itself. Predictable and offline, so it goes before Get Help.
+    if ($setting -eq 'auto' -and $OfficePossible) { $order += 'office' }
     if ($setting -ne 'offScrub' -and $GetHelpPossible -and $Capabilities.getHelp) { $order += 'gethelp' }
     $order
 }
@@ -123,6 +126,8 @@ function Get-YSRemovalStep {
 
     $msi = @($Remove | Where-Object { $_.technology -eq 'MSI' })
     $clickToRun = @($Remove | Where-Object { $_.technology -eq 'C2R' })
+    # Builds of Get Help that cannot choose a version remove every Office product there is.
+    $mayTakeAll = $Capabilities.getHelpSelectsVersion -or $Kept.Count -eq 0
 
     foreach ($product in @($Remove | Where-Object { $_.technology -eq 'APPX' })) {
         New-YSRemovalStep -Kind 'appx' -Title $product.name -Major 16 -Engines @('appx') -Products @($product)
@@ -133,16 +138,17 @@ function Get-YSRemovalStep {
         $major = [int]$group.Name
         $release = $releases | Where-Object { $_.technology -eq 'MSI' -and $_.major -eq $major } | Select-Object -First 1
         $all = @($Kept | Where-Object { $_.technology -eq 'MSI' -and $_.major -eq $major }).Count -eq 0
-        # Get Help always removes a complete version, whatever its technology.
-        $wholeVersion = $all -and @($Kept | Where-Object { $_.major -eq $major -and $_.technology -ne 'APPX' }).Count -eq 0
+        # Get Help removes at least a complete version, whatever its technology.
+        $wholeVersion = $mayTakeAll -and $all -and @($Kept | Where-Object { $_.major -eq $major -and $_.technology -ne 'APPX' }).Count -eq 0
         $withSetup = @($group.Group | Where-Object { $_.productId })
         $withCode = @($group.Group | Where-Object { -not $_.productId })
 
         # OffScrub accepts "everything" or a list of setup IDs. Office 2003 and the runtimes have only a product code.
         if ($withSetup.Count -gt 0 -or ($all -and $major -eq 11)) {
             $products = if ($all -and $major -eq 11) { $group.Group } else { $withSetup }
-            $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -GetHelpPossible ($wholeVersion -and [bool]$release.getHelp))
-            if ($major -eq 11 -and $engines -contains 'offscrub') { $engines += 'msiexec' }
+            $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -OfficePossible ($major -ne 11) -GetHelpPossible ($wholeVersion -and [bool]$release.getHelp))
+            # Office 2003 is a normal Windows Installer product without a setup program of its own.
+            if ($major -eq 11 -and ($engines -contains 'offscrub' -or $script:Context.Settings.removal.engine -eq 'auto')) { $engines += 'msiexec' }
             New-YSRemovalStep -Kind 'msi' -Title $release.name -Major $major -Engines $engines -Products $products -All ($all -and ($withCode.Count -eq 0 -or $major -eq 11)) -Script $release.offScrub -GetHelp @($release.getHelp | Where-Object { $_ })
             if ($major -eq 11) { $withCode = @() }
         }
@@ -152,7 +158,7 @@ function Get-YSRemovalStep {
     }
 
     foreach ($product in @($clickToRun | Where-Object { $_.major -eq 14 })) {
-        $possible = @($Kept | Where-Object { $_.major -eq 14 }).Count -eq 0
+        $possible = $mayTakeAll -and @($Kept | Where-Object { $_.major -eq 14 }).Count -eq 0
         New-YSRemovalStep -Kind 'c2r' -Title $product.name -Major 14 -Engines @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $false -GetHelpPossible $possible) -Products @($product) -All $true -GetHelp @('2010')
     }
 
@@ -162,7 +168,7 @@ function Get-YSRemovalStep {
         # OffScrubc2r removes the complete Click-to-Run installation, so it may only run when nothing has to stay.
         $versions = @($modern | ForEach-Object { $key = $_.release; ($releases | Where-Object { $_.key -eq $key }).getHelp } | Where-Object { $_ } | Select-Object -Unique)
         $msiStays = @($Kept | Where-Object { $_.technology -eq 'MSI' -and $_.major -ge 15 }).Count -gt 0
-        $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -GetHelpPossible (-not $msiStays -and $versions.Count -gt 0))
+        $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -OfficePossible $true -GetHelpPossible ($mayTakeAll -and -not $msiStays -and $versions.Count -gt 0))
         New-YSRemovalStep -Kind 'c2r' -Title 'Office Click-to-Run' -Major 16 -Engines $engines -Products $modern -All $true -Script 'OffScrubc2r.vbs' -GetHelp $versions
         return
     }
@@ -173,8 +179,10 @@ function Get-YSRemovalStep {
     }
     $modern15 = @($modern | Where-Object { $_.major -eq 15 })
     if ($modern15.Count -gt 0) {
-        $possible = @($Kept | Where-Object { $_.major -eq 15 }).Count -eq 0
-        New-YSRemovalStep -Kind 'c2r' -Title 'Office 2013 Click-to-Run' -Major 15 -Engines @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $false -GetHelpPossible $possible) -Products $modern15 -All $true -GetHelp @('2013')
+        $possible = $mayTakeAll -and @($Kept | Where-Object { $_.major -eq 15 }).Count -eq 0
+        # OffScrubc2r would take the products that stay, so here the program of Office itself is allowed with every setting.
+        $engines = @('office') + @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $false -GetHelpPossible $possible)
+        New-YSRemovalStep -Kind 'c2r' -Title 'Office 2013 Click-to-Run' -Major 15 -Engines $engines -Products $modern15 -All $true -GetHelp @('2013')
     }
 }
 

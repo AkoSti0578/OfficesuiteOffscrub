@@ -111,13 +111,139 @@ function Invoke-YSOffScrub {
 
 #endregion
 
+#region The uninstall programs of Office itself
+
+function New-YSSilentUninstallConfig {
+    <#
+    .SYNOPSIS
+        The silent uninstall that Microsoft documents for setup.exe of Office 2007 and later, with the settings that the
+        Office Deployment Tool uses for RemoveMSI (docs/BRONNEN.md).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only builds text in memory.')]
+    param([Parameter(Mandatory)] [string] $ProductId, [Parameter(Mandatory)] [string] $LogFolder)
+    $xml = New-Object Xml.XmlDocument
+    $root = $xml.AppendChild($xml.CreateElement('Configuration'))
+    $root.SetAttribute('Product', $ProductId)
+    foreach ($element in @(
+            @('Display', @(@('Level', 'None'), @('CompletionNotice', 'No'), @('SuppressModal', 'Yes'), @('NoCancel', 'No'), @('AcceptEula', 'Yes'))),
+            @('Logging', @(@('Type', 'Standard'), @('Path', $LogFolder))),
+            @('Setting', @(@('Id', 'MSIRESTARTMANAGERCONTROL'), @('Value', 'Disable'))),
+            @('Setting', @(@('Id', 'SETUP_REBOOT'), @('Value', 'Never')))
+        )) {
+        $node = $root.AppendChild($xml.CreateElement($element[0]))
+        foreach ($pair in $element[1]) { $node.SetAttribute($pair[0], $pair[1]) }
+    }
+    $xml.OuterXml
+}
+
+function Get-YSUninstallCommand {
+    <#
+    .SYNOPSIS
+        Splits the uninstall command Windows has on record. Accepts only the two programs of Office that are used here.
+    #>
+    param([AllowEmptyString()] [AllowNull()] [string] $UninstallString)
+    if ($UninstallString -notmatch '^\s*"?([A-Za-z]:\\[^"]+?\.exe)"?\s+(\S.*?)\s*$') { return }
+    $path = $Matches[1]
+    $arguments = $Matches[2]
+    $known = ($path -match '\\Common Files\\Microsoft Shared\\OFFICE1[2-6]\\Office Setup Controller\\setup\.exe$' -and $arguments -match '^/uninstall\s+[\w.-]+(\s+/dll\s+[\w.]+)?$') -or
+    ($path -match '\\Microsoft Office 15\\ClientX(64|86)\\OfficeClickToRun\.exe$' -and $arguments -match '(^|\s)productstoremove=\S' -and $arguments -match '^[\w.=|,*\s-]+$')
+    if (-not $known -or $path -match '\.\.' -or -not (Test-YSProgramFile $path)) { return }
+    [pscustomobject]@{ path = $path; arguments = $arguments }
+}
+
+function Join-YSRemovalAnswer {
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Answers)
+    $failed = @($Answers | Where-Object { $_.outcome -eq 'failed' })
+    $reboot = @($Answers | Where-Object { $_.reboot }).Count -gt 0
+    [pscustomobject]@{
+        outcome = if ($failed.Count -gt 0) { 'failed' } elseif ($reboot) { 'reboot' } else { 'success' }
+        reboot  = $reboot
+        text    = @($Answers | ForEach-Object { $_.text } | Select-Object -Unique) -join '; '
+    }
+}
+
+function Invoke-YSOfficeUninstaller {
+    <#
+    .SYNOPSIS
+        Removes products with the uninstall program that came with them: setup.exe for MSI versions, the Office Deployment
+        Tool for Click-to-Run. Needs no scripts, no VBScript and no internet, and takes nothing but the named products.
+    #>
+    param([Parameter(Mandatory)] $Step, [Parameter(Mandatory)] [AllowNull()] $Permit)
+    Assert-YSRemovalPermit $Permit
+    $entries = @(Get-YSUninstallEntry)
+    $modern = @()
+    $answers = @()
+    foreach ($target in @($Step.targets)) {
+        $technology, $major, $id = $target -split '\|', 3
+        if ($technology -eq 'C2R' -and [int]$major -ge 16) { $modern += $id; continue }
+        $records = if ($technology -eq 'C2R') { @($entries | Where-Object { $_.Key -match ('^' + [regex]::Escape($id) + ' - [a-z-]+$') }) }
+        else {
+            $key = if ([int]$major -eq 12) { $id } else { "Office$major.$id" }
+            @($entries | Where-Object { $_.Key -eq $key } | Select-Object -First 1)
+        }
+        foreach ($record in $records) {
+            # One command can take all languages of a product along.
+            if (Wait-YSRemoval -Targets @($target) -Minutes 0) { break }
+            $command = Get-YSUninstallCommand $record.UninstallString
+            if (-not $command) { $answers += [pscustomobject]@{ outcome = 'failed'; reboot = $false; text = "het verwijderprogramma van $($record.DisplayName) ontbreekt" }; continue }
+            $arguments = if ($technology -eq 'C2R') { "$($command.arguments) DisplayLevel=False ForceAppShutdown=True" }
+            else {
+                $configuration = Join-Path $script:Context.StateFolder 'uninstall.xml'
+                [IO.File]::WriteAllText($configuration, (New-YSSilentUninstallConfig -ProductId $id -LogFolder $script:Context.LogFolder))
+                '{0} /config "{1}"' -f $command.arguments, $configuration
+            }
+            $answer = ConvertFrom-YSSetupExitCode -Code (Invoke-YSProcess -FilePath $command.path -Arguments $arguments -TimeoutMinutes 90).ExitCode
+            # The program may hand the work to another process and stop early.
+            if ($answer.outcome -ne 'failed' -and $record -eq $records[-1]) { $null = Wait-YSRemoval -Targets @($target) -Minutes 10 }
+            $answers += $answer
+        }
+    }
+    if ($modern.Count -gt 0) { $answers += Invoke-YSOdtRemove -Products $modern -Permit $Permit }
+    Join-YSRemovalAnswer -Answers $answers
+}
+
+function Wait-YSRemoval {
+    # True as soon as Windows no longer lists the products.
+    param([Parameter(Mandatory)] [string[]] $Targets, [Parameter(Mandatory)] [int] $Minutes)
+    foreach ($minute in 0..$Minutes) {
+        if ($minute -gt 0) { Wait-YSMinute 1 }
+        try {
+            $present = @((Get-YSInventory).products | ForEach-Object { Get-YSProductKey $_ })
+            if (@($Targets | Where-Object { $present -contains $_ }).Count -eq 0) { return $true }
+        }
+        catch { Write-YSLog "Inventarisatie tijdens het wachten mislukt: $($_.Exception.Message)" -Level warning }
+    }
+    $false
+}
+
+#endregion
+
 #region Get Help
+
+function ConvertFrom-YSGetHelpText {
+    <#
+    .SYNOPSIS
+        Translates the output of the Get Help builds that cannot choose a version. Their exit code is always 0 and they only
+        start the removal, so 'started' is the best possible answer (docs/BRONNEN.md).
+    #>
+    param([Parameter(Mandatory)] $Result)
+    if ($Result.TimedOut) { return [pscustomobject]@{ outcome = 'failed'; reboot = $false; text = 'gestopt omdat het te lang duurde' } }
+    $answer = switch -Regex ([string]$Result.Output) {
+        'Uninstall Office Scenario failed' { @('failed', 'verwijderen mislukt'); break }
+        'running in the background|Scenario completed successfully' { @('started', 'begonnen'); break }
+        'requires an elevated' { @('failed', 'geen verhoogde rechten'); break }
+        'Invalid command line arguments|no scenario specified' { @('failed', 'deze versie begrijpt de opdracht niet'); break }
+        'catastrophic error' { @('failed', 'de dienst van Microsoft gaf geen antwoord'); break }
+        default { @('failed', 'geen bruikbaar antwoord') }
+    }
+    [pscustomobject]@{ outcome = $answer[0]; reboot = $false; text = $answer[1] }
+}
 
 function ConvertFrom-YSGetHelpResult {
     <#
     .SYNOPSIS
-        Translates the result of the Office Uninstall scenario. Microsoft documents the codes as text in the window, so the
-        text goes first and the exit code second.
+        Translates the result of the builds that can choose a version. Microsoft documents the codes as text in the window,
+        so the text goes first and the exit code second.
     #>
     param([Parameter(Mandatory)] $Result)
     $code = $null
@@ -139,6 +265,29 @@ function ConvertFrom-YSGetHelpResult {
     [pscustomobject]@{ outcome = $answer[0]; reboot = $answer[0] -eq 'reboot'; code = $code; text = $answer[1] }
 }
 
+function Invoke-YSGetHelpForAll {
+    <#
+    .SYNOPSIS
+        Runs a Get Help build that always removes every Office product, and waits until the work in the background is done.
+    #>
+    param([Parameter(Mandatory)] [string] $Program, [Parameter(Mandatory)] [AllowNull()] $Permit)
+    Assert-YSRemovalPermit $Permit
+    # The plan already looked at this. Look once more at what is there now, because this cannot be undone.
+    $targets = @($script:Context.State.plan.remove | Where-Object { -not $_.done } | ForEach-Object { $_.targets })
+    $others = @((Get-YSInventory).products | Where-Object { $targets -notcontains (Get-YSProductKey $_) })
+    if ($others.Count -gt 0) { throw "Get Help zou ook $(Format-YSProductList $others) verwijderen." }
+
+    $null = Stop-YSOfficeProcess -Extra @('teams')
+    $answer = ConvertFrom-YSGetHelpText (Invoke-YSProcess -FilePath $Program -Arguments '-S OfficeScrubScenario -AcceptEula' -TimeoutMinutes 120 -WorkingDirectory (Split-Path $Program -Parent))
+    if ($answer.outcome -ne 'started') { return $answer }
+    if (-not (Wait-YSRemoval -Targets $targets -Minutes 90)) {
+        return [pscustomobject]@{ outcome = 'failed'; reboot = $true; text = 'na anderhalf uur nog niet klaar' }
+    }
+    # The products are gone from the list, but the clean-up may still be busy. A new Office must not get in its way.
+    Wait-YSMinute 10
+    [pscustomobject]@{ outcome = 'reboot'; reboot = $true; text = 'gelukt, herstart nodig om het opruimen af te ronden' }
+}
+
 function Invoke-YSGetHelp {
     param([Parameter(Mandatory)] $Step, [Parameter(Mandatory)] [AllowNull()] $Permit)
     Assert-YSRemovalPermit $Permit
@@ -147,6 +296,7 @@ function Invoke-YSGetHelp {
     if (-not $entry) { throw 'GetHelpCmd.exe zit niet in dit pakket.' }
     $program = Get-YSPackageFile $entry.path
     if (-not (Test-YSMicrosoftSignature $program)) { throw 'GetHelpCmd.exe heeft geen geldige handtekening van Microsoft.' }
+    if (-not $script:Context.Settings.engines.getHelpSelectsVersion) { return Invoke-YSGetHelpForAll -Program $program -Permit $Permit }
 
     $reboot = $false
     $texts = @()
@@ -186,18 +336,12 @@ function Invoke-YSMsiUninstall {
     Assert-YSRemovalPermit $Permit
     $codes = @($Step.products | Where-Object { $_ -match '^\{[0-9A-F-]{36}\}$' })
     if ($codes.Count -eq 0) { throw 'Voor dit product is geen productcode bekend.' }
-    $answers = foreach ($code in $codes) {
+    $answers = @(foreach ($code in $codes) {
         $log = Join-Path $script:Context.LogFolder ('msiexec-{0}.log' -f $code.Trim('{', '}'))
         $result = Invoke-YSProcess -FilePath (Get-YSSystemTool 'msiexec.exe') -Arguments ('/x {0} /qn /norestart REBOOT=ReallySuppress /l*v "{1}"' -f $code, $log) -TimeoutMinutes 60
         ConvertFrom-YSMsiExitCode -Code $result.ExitCode
-    }
-    $failed = @($answers | Where-Object { $_.outcome -eq 'failed' })
-    $reboot = @($answers | Where-Object { $_.reboot }).Count -gt 0
-    [pscustomobject]@{
-        outcome = if ($failed.Count -gt 0) { 'failed' } elseif ($reboot) { 'reboot' } else { 'success' }
-        reboot  = $reboot
-        text    = @($answers | ForEach-Object { $_.text } | Select-Object -Unique) -join '; '
-    }
+    })
+    Join-YSRemovalAnswer -Answers $answers
 }
 
 function New-YSRemoveConfiguration {
@@ -222,11 +366,11 @@ function New-YSRemoveConfiguration {
 }
 
 function Invoke-YSOdtRemove {
-    param([Parameter(Mandatory)] $Step, [Parameter(Mandatory)] [AllowNull()] $Permit)
+    param([Parameter(Mandatory)] [string[]] $Products, [Parameter(Mandatory)] [AllowNull()] $Permit)
     Assert-YSRemovalPermit $Permit
     $setup = Get-YSPackageFile 'ODT\setup.exe'
     $configuration = Join-Path $script:Context.StateFolder 'remove.xml'
-    [IO.File]::WriteAllText($configuration, (New-YSRemoveConfiguration -Products @($Step.products)))
+    [IO.File]::WriteAllText($configuration, (New-YSRemoveConfiguration -Products $Products))
     $result = Invoke-YSProcess -FilePath $setup -Arguments ('/configure "{0}"' -f $configuration) -TimeoutMinutes 90
     ConvertFrom-YSSetupExitCode -Code $result.ExitCode
 }
@@ -263,13 +407,14 @@ function Invoke-YSRemovalStep {
             return [pscustomobject]@{ done = $true; reboot = $reboot; text = if ($texts) { $texts -join ' ' } else { 'was al verwijderd' } }
         }
         $null = Stop-YSOfficeProcess
-        $name = @{ offscrub = 'OffScrub'; gethelp = 'Get Help'; msiexec = 'Windows Installer'; odt = 'Office Deployment Tool'; appx = 'Store-pakket' }[$engine]
+        $name = @{ offscrub = 'OffScrub'; office = 'Verwijderprogramma van Office'; gethelp = 'Get Help'; msiexec = 'Windows Installer'; odt = 'Office Deployment Tool'; appx = 'Store-pakket' }[$engine]
         try {
             $answer = switch ($engine) {
                 'offscrub' { Invoke-YSOffScrub -Step $Step -Permit $Permit }
+                'office' { Invoke-YSOfficeUninstaller -Step $Step -Permit $Permit }
                 'gethelp' { Invoke-YSGetHelp -Step $Step -Permit $Permit }
                 'msiexec' { Invoke-YSMsiUninstall -Step $Step -Permit $Permit }
-                'odt' { Invoke-YSOdtRemove -Step $Step -Permit $Permit }
+                'odt' { Invoke-YSOdtRemove -Products @($Step.products) -Permit $Permit }
                 'appx' { Invoke-YSAppxRemoval -Step $Step -Permit $Permit }
                 default { throw "Onbekende methode $engine." }
             }

@@ -335,6 +335,11 @@ function Invoke-YSProcess {
     finally { $process.Dispose() }
 }
 
+function Wait-YSMinute {
+    param([Parameter(Mandatory)] [int] $Count)
+    Start-Sleep -Seconds (60 * $Count)
+}
+
 function Get-YSOfficeProcess {
     param([string[]] $Extra = @())
     $names = @($script:Context.Catalog.officeProcesses) + $Extra

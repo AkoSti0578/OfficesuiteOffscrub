@@ -218,7 +218,8 @@ public sealed class WizardTests : IDisposable
         generate.WarningsConfirmed = true;
         await generate.GenerateCommand.ExecuteAsync(null);
         Assert.Null(generate.Result);
-        Assert.Equal("Get Help kan niet worden opgehaald.", generate.Work.Error);
+        // Get Help fails as well, but only the Office Deployment Tool is indispensable.
+        Assert.Equal("De Office Deployment Tool kan niet worden opgehaald.", generate.Work.Error);
         Assert.NotNull(generate.Work.Solution);
         Assert.False(generate.Work.IsRunning);
     }
@@ -238,4 +239,14 @@ public sealed class WizardTests : IDisposable
     [InlineData(-1, "expired")]
     public void Expiry_of_get_help_is_announced_in_time(int days, string state) =>
         Assert.Equal(state, new PackageItem("", "", "", "", TestApp.Now, TestApp.Now.AddDays(days), TestApp.Now).ExpiryState);
+
+    [Theory]
+    [InlineData(true, "geen vervaldatum")]
+    [InlineData(false, "Zonder Get Help")]
+    public void Package_without_an_end_date_says_so(bool hasGetHelp, string text)
+    {
+        var item = new PackageItem("", "", "", "", TestApp.Now, null, TestApp.Now, hasGetHelp);
+        Assert.Equal("good", item.ExpiryState);
+        Assert.Contains(text, item.ExpiryText);
+    }
 }

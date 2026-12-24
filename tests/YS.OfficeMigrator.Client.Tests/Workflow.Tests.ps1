@@ -188,9 +188,11 @@ Describe 'Client' {
                 $script:Context.State = New-YSState
                 $step = [pscustomobject]@{ kind = 'msi'; title = 'x'; major = 14; engines = @('offscrub'); all = $true; script = 'OffScrub10.vbs'; getHelp = @('2010'); products = @('PROPLUS'); targets = @('MSI|14|PROPLUS'); done = $false }
                 foreach ($permit in $null, 'ja', ([pscustomobject]@{ GrantedUtc = [DateTime]::UtcNow })) {
-                    foreach ($function in 'Invoke-YSOffScrub', 'Invoke-YSGetHelp', 'Invoke-YSMsiUninstall', 'Invoke-YSOdtRemove', 'Invoke-YSAppxRemoval', 'Invoke-YSRemovalStep') {
+                    foreach ($function in 'Invoke-YSOffScrub', 'Invoke-YSOfficeUninstaller', 'Invoke-YSGetHelp', 'Invoke-YSMsiUninstall', 'Invoke-YSAppxRemoval', 'Invoke-YSRemovalStep') {
                         { & $function -Step $step -Permit $permit } | Should -Throw '*geen geldige vrijgave*'
                     }
+                    { Invoke-YSOdtRemove -Products 'ProPlusRetail' -Permit $permit } | Should -Throw '*geen geldige vrijgave*'
+                    { Invoke-YSGetHelpForAll -Program 'x' -Permit $permit } | Should -Throw '*geen geldige vrijgave*'
                 }
                 # Without a staged source there is no permit either.
                 $script:Context.State.plan = [pscustomobject]@{ action = 'migrate'; install = [pscustomobject]@{ products = @('O365ProPlusRetail'); languages = @('nl-nl'); architecture = 'x64' } }
@@ -352,7 +354,7 @@ Describe 'Client' {
         }
 
         It 'goes on installing when an old product cannot be removed, and says so' {
-            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99; BrokenGetHelp = 99 }
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99; BrokenUninstall = 99; BrokenGetHelp = 99 }
             $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
             $state.status | Should -Be 'attention'
             $state.message | Should -Match 'Office 2010 kon niet verwijderd worden'
@@ -393,28 +395,115 @@ Describe 'Client' {
         }
 
         It 'stops when removing alone does not work' {
-            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99; BrokenGetHelp = 99 }
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99; BrokenUninstall = 99; BrokenGetHelp = 99 }
             $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Install @{ enabled = $false; sourceVersion = $null }))
             $state.status | Should -Be 'failed'
         }
     }
 
     Context 'Engines' {
-        It 'falls back to Get Help when OffScrub does nothing' {
-            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99 }
-            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+        It 'uses the uninstall program of Office <Major> itself when <Case>' -ForEach @(
+            @{ Major = 14; Case = 'OffScrub does nothing'; With = @{ BrokenOffScrub = 99 }; Engines = @{} }
+            @{ Major = 14; Case = 'VBScript is missing'; With = @{ VBScript = $false }; Engines = @{} }
+            @{ Major = 12; Case = 'the package has no OffScrub'; With = @{}; Engines = @{ offScrub = $false; getHelp = $false } }
+            @{ Major = 16; Case = 'the package has no OffScrub'; With = @{}; Engines = @{ offScrub = $false } }
+        ) {
+            $null = New-TestMachine -Msi (New-MsiOffice -Major $Major -SetupId PROPLUS -Sku 0011 -Name 'Microsoft Office Professional Plus') -With $With
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Engines $Engines))
             $state.status | Should -Be 'completed'
-            Get-CommandIndex 'GetHelpCmd.exe -S OfficeScrubScenario -AcceptEula -OfficeVersion 2010$' | Should -BeGreaterThan 0
+            Get-CommandIndex '^setup.exe /uninstall PROPLUS /dll OSETUP.DLL /config ".*uninstall\.xml"$' | Should -BeGreaterOrEqual 0
+            Get-CommandIndex 'GetHelpCmd' | Should -Be -1
         }
 
-        It 'uses Get Help when VBScript is missing' {
-            $null = New-TestMachine -Msi (New-Office2010) -With @{ VBScript = $false }
-            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+        It 'removes Click-to-Run with the Office Deployment Tool when the package has no OffScrub' {
+            $null = New-TestMachine -ClickToRun (New-ClickToRun -ProductIds 'ProPlus2019Volume', 'VisioStd2019Volume')
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Engines @{ offScrub = $false }))
             $state.status | Should -Be 'completed'
-            Get-CommandIndex 'cscript' | Should -Be -1
+            Get-CommandIndex 'setup.exe /configure ".*remove\.xml"' | Should -Be 0
+            $Machine.ClickToRun[0].ProductIds | Should -Be 'O365ProPlusRetail', 'VisioProRetail'
         }
 
-        It 'does not start at all when VBScript is missing and Get Help is not allowed' {
+        It 'removes Office 2013 Click-to-Run with its own client, also next to a product that stays' {
+            $null = New-TestMachine -ClickToRun (New-ClickToRun -Major 15 -ProductIds 'HomeBusinessRetail' -Languages 'nl-nl', 'en-us'), (New-ClickToRun -ProductIds 'O365ProPlusRetail')
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+            $state.status | Should -Be 'completed'
+            @($Machine.Commands -match '^OfficeClickToRun.exe scenario=install .*productstoremove=HomeBusinessRetail_nl-nl_x-none DisplayLevel=False ForceAppShutdown=True$').Count | Should -Be 1
+            Get-CommandIndex 'OffScrubc2r|GetHelp' | Should -Be -1
+            $Machine.ClickToRun.Count | Should -Be 1
+        }
+
+        It 'starts no uninstall program that is not the one of Office' {
+            $office = New-Office2010
+            $office[0].UninstallString = '"C:\Users\piet\setup.exe" /uninstall PROPLUS'
+            $null = New-TestMachine -Msi $office
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Engines @{ offScrub = $false; getHelp = $false }))
+            Get-CommandIndex '/uninstall' | Should -Be -1
+            $state.status | Should -Be 'attention'
+            @($state.timeline | Where-Object { $_.message -match 'verwijderprogramma van .* ontbreekt' }) | Should -Not -BeNullOrEmpty
+        }
+
+        It 'uses Get Help as the last resort, waits for its work in the background and restarts before installing' {
+            $null = New-TestMachine -Msi (New-Office2010) -ClickToRun (New-ClickToRun -ProductIds 'ProPlus2019Volume') -With @{ BrokenOffScrub = 99; BrokenUninstall = 99 }
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+            $state.status | Should -Be 'completed'
+            @($Machine.Commands -match 'GetHelpCmd.exe -S OfficeScrubScenario -AcceptEula$').Count | Should -Be 1
+            $Machine.Restarts | Should -Be 1
+            Get-CommandIndex 'shutdown' | Should -BeLessThan (Get-CommandIndex 'configure\.xml')
+            $Machine.ClickToRun[0].ProductIds | Should -Be 'O365ProPlusRetail'
+        }
+
+        It 'does not install while Get Help is still busy' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ BackgroundMinutes = 100 }
+            $package = New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' })
+            $state = Invoke-ClientRun $package
+            Get-CommandIndex 'configure\.xml' | Should -Be -1
+            @($state.timeline | Where-Object { $_.message -match 'anderhalf uur' }).Count | Should -Be 1
+            (Invoke-ClientUntilDone $package).status | Should -Be 'completed'
+        }
+
+        It 'never uses a Get Help that takes everything when something has to stay' {
+            $ace = New-UninstallEntry '{90160000-00D1-0413-1000-0000000FF1CE}' 'Microsoft Access database engine 2016 (Dutch)' '16.0.4519.1000'
+            $null = New-TestMachine -Msi (@(New-Office2010) + @($ace)) -With @{ BrokenOffScrub = 99; BrokenUninstall = 99 }
+            $null = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+            Get-CommandIndex 'GetHelpCmd' | Should -Be -1
+            $Machine.Msi.Key | Should -Contain $ace.Key
+        }
+
+        It 'stops Get Help at the last moment when a product appeared that is not in the plan' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99; BrokenUninstall = 99 }
+            $Machine.BeforeCommand = { param($tool) if ($tool -eq 'cscript.exe' -and $global:Machine.ClickToRun.Count -eq 0) { $null = $global:Machine.ClickToRun.Add((New-ClickToRun -ProductIds 'VisioProRetail')) } }
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
+            Get-CommandIndex 'GetHelpCmd' | Should -Be -1
+            @($state.timeline | Where-Object { $_.message -match 'Get Help zou ook' }) | Should -Not -BeNullOrEmpty
+        }
+
+        It 'waits for internet before it removes anything with Get Help' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ CdnOnline = $false }
+            $package = New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' })
+            $state = Invoke-ClientRun $package
+            $state.removalStarted | Should -BeFalse
+            $state.message | Should -Match 'internet nodig'
+            $Machine.CdnOnline = $true
+            (Invoke-ClientUntilDone $package).status | Should -Be 'completed'
+        }
+
+        It 'names the version when the Get Help in the package can do that' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ GetHelpKnowsVersion = $true }
+            $settings = New-TestSettings -Removal @{ engine = 'getHelp' } -Engines @{ getHelpSelectsVersion = $true; getHelpExpiresUtc = '2027-03-20T00:00:00Z' }
+            (Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings $settings)).status | Should -Be 'completed'
+            Get-CommandIndex 'GetHelpCmd.exe -S OfficeScrubScenario -AcceptEula -OfficeVersion 2010$' | Should -Be 0
+        }
+
+        It 'installs without the RemoveMSI safety net after that stopped the first attempt' {
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenOffScrub = 99; BrokenUninstall = 99; BrokenGetHelp = 99 }
+            $package = New-TestPackage -Folder $dir/a -InstallXml '<RemoveMSI />'
+            $state = Invoke-ClientUntilDone $package
+            $state.installAttempts | Should -Be 2
+            $state.status | Should -Be 'attention'
+            $Machine.ClickToRun.Count | Should -Be 1
+        }
+
+        It 'does not start at all when VBScript is missing and only OffScrub is allowed' {
             $null = New-TestMachine -Msi (New-Office2010) -With @{ VBScript = $false }
             $state = Invoke-ClientRun (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'offScrub' }))
             $state.status | Should -Be 'attention'
@@ -424,15 +513,15 @@ Describe 'Client' {
 
         It 'does not start when Get Help has expired and is the only engine' {
             $null = New-TestMachine -Msi (New-Office2010)
-            $state = Invoke-ClientRun (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' } -Engines @{ getHelpExpiresUtc = '2027-01-01T00:00:00Z' }))
+            $state = Invoke-ClientRun (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' } -Engines @{ getHelpSelectsVersion = $true; getHelpExpiresUtc = '2027-01-01T00:00:00Z' }))
             $state.status | Should -Be 'attention'
             $state.message | Should -Match 'verlopen'
         }
 
         It 'tries again after Get Help reports open programs' {
-            $null = New-TestMachine -Msi (New-Office2010)
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ GetHelpKnowsVersion = $true }
             $Machine.GetHelpOutput.Enqueue('06: Office programs are running. Please close all open Office programs and then rerun this scenario.')
-            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' }))
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' } -Engines @{ getHelpSelectsVersion = $true }))
             $state.status | Should -Be 'completed'
             @($Machine.Commands -match 'GetHelpCmd').Count | Should -Be 2
         }
@@ -445,7 +534,14 @@ Describe 'Client' {
             $Machine.ClickToRun[0].ProductIds | Should -Be 'O365ProPlusRetail'
         }
 
-        It 'removes Office 2003 only with OffScrub' {
+        It 'removes Office 2003 with Windows Installer when the package has no OffScrub' {
+            $null = New-TestMachine -Msi (New-UninstallEntry '{90110413-6000-11D3-8CFE-0150048383C9}' 'Microsoft Office Professional Editie 2003' '11.0.8173.0' 'x86')
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Engines @{ offScrub = $false }))
+            $state.status | Should -Be 'completed'
+            Get-CommandIndex 'msiexec.exe /x \{90110413-6000-11D3-8CFE-0150048383C9\} /qn' | Should -Be 0
+        }
+
+        It 'removes Office 2003 with OffScrub, never with Get Help' {
             $null = New-TestMachine -Msi (New-UninstallEntry '{90110413-6000-11D3-8CFE-0150048383C9}' 'Microsoft Office Professional Editie 2003' '11.0.8173.0' 'x86')
             $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a)
             $state.status | Should -Be 'completed'

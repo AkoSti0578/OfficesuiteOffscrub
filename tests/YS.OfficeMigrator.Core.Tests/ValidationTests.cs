@@ -35,7 +35,6 @@ public class ValidationTests
         { "removal.empty", p => p.Removal.Releases.Clear() },
         { "removal.empty", p => p.Removal.Families.Clear() },
         { "removal.gethelp.2003", p => p.Removal.Engine = RemovalEngine.GetHelp },
-        { "removal.offscrub.c2r2010", p => p.Removal.Engine = RemovalEngine.OffScrub },
         { "combo.msi2016", p => p.Removal.Releases.Set(ReleaseKeys.Msi2016, false) },
         { "combo.msi2016.visio", p => p.Removal.Families.Set(FamilyKeys.Visio, false) },
         { "combo.msi2016.project", p => p.Removal.Families.Set(FamilyKeys.Project, false) },
@@ -89,6 +88,7 @@ public class ValidationTests
         { "removal.disabled", p => p.Removal.Enabled = false },
         { "removal.only", p => p.Install.Enabled = false },
         { "removal.offscrub.vbscript", p => p.Removal.Engine = RemovalEngine.OffScrub },
+        { "removal.offscrub.c2r2010", p => p.Removal.Engine = RemovalEngine.OffScrub },
         { "removal.gethelp.partial", p => p.Removal.Engine = RemovalEngine.GetHelp },
         { "removal.cleanreinstall", p => p.Removal.CleanReinstall = true },
         { "removal.access", p => p.Removal.Families.Set(FamilyKeys.AccessDatabaseEngine, true) },
@@ -200,14 +200,28 @@ public class ValidationTests
         Assert.Equal(TimeSpan.FromHours(7), ProfileValidator.WindowLength(o));
     }
 
-    [Fact]
-    public void Missing_offscrub_scripts_block_generating_unless_get_help_does_the_work()
+    [Theory]
+    [InlineData(RemovalEngine.Auto)]
+    [InlineData(RemovalEngine.OffScrub)]
+    [InlineData(RemovalEngine.GetHelp)]
+    public void Every_engine_can_lead_to_a_package(RemovalEngine engine)
     {
-        var profile = Sample.Valid();
+        var profile = Sample.Valid(p => { p.Removal.Engine = engine; p.Removal.Releases.Set("msi-2003", engine != RemovalEngine.GetHelp); });
+        Assert.DoesNotContain(ProfileValidator.Validate(profile, Sample.Now), i => i.Severity == IssueSeverity.Error);
+    }
+
+    [Fact]
+    public void Missing_offscrub_scripts_block_only_the_engine_that_needs_them()
+    {
+        var profile = Sample.Valid(p => p.Removal.Engine = RemovalEngine.OffScrub);
         var issue = ProfileValidator.Validate(profile, Sample.Now, offScrubAvailable: false).Single(i => i.Code == "removal.offscrub.missing");
         Assert.Equal(IssueSeverity.Error, issue.Severity);
 
         issue.Fix!.Apply(profile);
-        Assert.DoesNotContain(ProfileValidator.Validate(profile, Sample.Now, offScrubAvailable: false), i => i.Severity == IssueSeverity.Error);
+        var after = ProfileValidator.Validate(profile, Sample.Now, offScrubAvailable: false);
+        Assert.DoesNotContain(after, i => i.Severity == IssueSeverity.Error);
+        // The engineer should know that OffScrub is missing, because it was the first choice.
+        Assert.Equal(IssueSeverity.Warning, after.Single(i => i.Code == "removal.offscrub.absent").Severity);
+        Assert.DoesNotContain(ProfileValidator.Validate(profile, Sample.Now), i => i.Code == "removal.offscrub.absent");
     }
 }

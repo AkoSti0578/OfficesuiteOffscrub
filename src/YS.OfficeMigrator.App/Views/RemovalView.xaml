@@ -86,11 +86,11 @@
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Text="Hoe verwijderen?" Style="{StaticResource CardTitle}" Margin="0,0,0,10" />
-            <ui:Field Codes="removal.offscrub.missing removal.gethelp.2003 removal.offscrub.vbscript removal.gethelp.partial" Margin="0,0,0,8">
+            <ui:Field Codes="removal.offscrub.missing removal.offscrub.absent removal.gethelp.2003 removal.offscrub.vbscript removal.gethelp.partial" Margin="0,0,0,8">
               <UniformGrid Columns="3" Margin="0,0,-12,0">
-                <RadioButton Style="{StaticResource ChoiceCard}" Content="Automatisch" GroupName="Engine" ui:Field.Hint="OffScrub eerst. Werkt dat niet op een machine, dan Get Help. Aanbevolen." IsChecked="{Binding Profile.Removal.Engine, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RemovalEngine.Auto}}" />
+                <RadioButton Style="{StaticResource ChoiceCard}" Content="Automatisch" GroupName="Engine" ui:Field.Hint="OffScrub eerst. Zit dat er niet in of werkt het niet, dan Office zelf, en als laatste Get Help. Aanbevolen." IsChecked="{Binding Profile.Removal.Engine, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RemovalEngine.Auto}}" />
                 <RadioButton Style="{StaticResource ChoiceCard}" Content="Alleen OffScrub" GroupName="Engine" ui:Field.Hint="Kan losse producten behouden. Heeft VBScript nodig op de machine." IsChecked="{Binding Profile.Removal.Engine, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RemovalEngine.OffScrub}}" />
-                <RadioButton Style="{StaticResource ChoiceCard}" Content="Alleen Get Help" GroupName="Engine" ui:Field.Hint="De ondersteunde opvolger van Microsoft. Kent Office 2003 niet." IsChecked="{Binding Profile.Removal.Engine, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RemovalEngine.GetHelp}}" />
+                <RadioButton Style="{StaticResource ChoiceCard}" Content="Alleen Get Help" GroupName="Engine" ui:Field.Hint="Van Microsoft. Verwijdert alles of niets en heeft internet nodig. Kent Office 2003 niet." IsChecked="{Binding Profile.Removal.Engine, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RemovalEngine.GetHelp}}" />
               </UniformGrid>
             </ui:Field>
             <Border Background="{StaticResource PurpleFaint}" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">

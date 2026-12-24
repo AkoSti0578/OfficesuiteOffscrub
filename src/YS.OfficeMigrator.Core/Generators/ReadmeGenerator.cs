@@ -11,6 +11,34 @@ public static class ReadmeGenerator
 {
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
+    /// <summary>The methods of this package in the order the client tries them.</summary>
+    public static string? RemovalMethods(MigrationProfile p, PackageFacts facts)
+    {
+        if (!ProfileValidator.ChangesMachines(p) || !p.Removal.Enabled)
+        {
+            return null;
+        }
+
+        List<string> methods = [];
+        if (facts.HasOffScrub && p.Removal.Engine != RemovalEngine.GetHelp)
+        {
+            methods.Add("OffScrub");
+        }
+
+        if (p.Removal.Engine == RemovalEngine.Auto)
+        {
+            methods.Add("het verwijderprogramma van Office zelf");
+        }
+
+        if (facts.HasGetHelp && p.Removal.Engine != RemovalEngine.OffScrub)
+        {
+            methods.Add(facts.GetHelpSelectsVersion ? "Get Help" : "Get Help (alleen als alle Office-producten weg mogen)");
+        }
+
+        var text = string.Join(", dan ", methods);
+        return text.Length == 0 ? null : char.ToUpper(text[0], Dutch) + text[1..];
+    }
+
     public static string Build(MigrationProfile p, PackageFacts facts, GpoRequest gpo)
     {
         var changes = ProfileValidator.ChangesMachines(p);
@@ -25,9 +53,11 @@ public static class ReadmeGenerator
             ("GPO", gpo.GpoName),
             ("Geldt voor", DeploymentSettings.FilterGroup(p) ?? "Alle computers in de gekoppelde OU"),
             ("Office in dit pakket", facts.SourceVersion),
-            ("Get Help werkt tot en met", facts.GetHelpExpiresUtc?.ToLocalTime().ToString("d MMMM yyyy", Dutch))));
+            ("Oude Office verwijderen met", RemovalMethods(p, facts)),
+            ("Get Help werkt tot en met", facts.HasGetHelp && facts.GetHelpExpiresUtc is null ? "Deze versie heeft geen vervaldatum"
+                : facts.GetHelpExpiresUtc?.ToLocalTime().ToString("d MMMM yyyy", Dutch))));
 
-        if (facts.GetHelpExpiresUtc is { } expiry)
+        if (facts.GetHelpExpiresUtc is { } expiry && expiry > facts.CreatedUtc)
         {
             body.Append($"<div class=\"let\"><b>Ververs dit pakket vóór {E(expiry.ToLocalTime().ToString("d MMMM yyyy", Dutch))}</b>" +
                 "Get Help stopt 90 dagen nadat Microsoft het heeft gemaakt. Open het pakket in de app en kies <em>Pakket verversen</em>. " +

@@ -5,7 +5,7 @@
              xmlns:vm="clr-namespace:YS.OfficeMigrator.App.ViewModels"
              xmlns:m="clr-namespace:YS.OfficeMigrator.Core.Models;assembly=YS.OfficeMigrator.Core"
              xmlns:core="clr-namespace:YS.OfficeMigrator.Core;assembly=YS.OfficeMigrator.Core">
-  <ui:PageFrame Title="Pakketten" Intro="Eerder gemaakte pakketten. Get Help stopt 90 dagen nadat Microsoft het heeft gemaakt; verversen haalt een nieuwe versie op en maakt meteen een nieuwe GPO.">
+  <ui:PageFrame Title="Pakketten" Intro="Eerder gemaakte pakketten. Verversen haalt nieuwe versies van Get Help en de Office Deployment Tool op en maakt meteen een nieuwe GPO. Heeft Get Help een vervaldatum, dan ziet u die hier.">
     <StackPanel>
       <Border Style="{StaticResource Card}" Background="{StaticResource GreenTint}" BorderBrush="#B9DFCB" Visibility="{Binding Done, Converter={x:Static ui:Convert.Visible}}"><TextBlock Text="{Binding Done}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" /></Border>
       <ContentControl Content="{Binding Work}" Focusable="False" Margin="0,0,0,14" />

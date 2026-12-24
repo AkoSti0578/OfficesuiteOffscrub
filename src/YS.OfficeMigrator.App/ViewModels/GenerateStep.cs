@@ -291,7 +291,7 @@ public sealed partial class PackagesViewModel(MainViewModel main) : ObservableOb
     }
 }
 
-public sealed record PackageItem(string Folder, string Customer, string Mode, string SharePath, DateTime Created, DateTime? GetHelpExpires, DateTime Now)
+public sealed record PackageItem(string Folder, string Customer, string Mode, string SharePath, DateTime Created, DateTime? GetHelpExpires, DateTime Now, bool HasGetHelp = true)
 {
     private static readonly System.Globalization.CultureInfo Dutch = System.Globalization.CultureInfo.GetCultureInfo("nl-NL");
 
@@ -301,7 +301,7 @@ public sealed record PackageItem(string Folder, string Customer, string Mode, st
 
     public string ExpiryText => DaysLeft switch
     {
-        null => "Zonder Get Help; dit pakket verloopt niet.",
+        null => HasGetHelp ? "Get Help in dit pakket heeft geen vervaldatum." : "Zonder Get Help; dit pakket verloopt niet.",
         < 0 => $"Get Help is verlopen sinds {GetHelpExpires!.Value.ToString("d MMMM yyyy", Dutch)}. Ververs het pakket.",
         0 => "Get Help verloopt vandaag. Ververs het pakket.",
         _ => $"Get Help werkt tot en met {GetHelpExpires!.Value.ToString("d MMMM yyyy", Dutch)}, nog {DaysLeft} dagen.",
@@ -323,7 +323,8 @@ public sealed record PackageItem(string Folder, string Customer, string Mode, st
             var profile = ProfileStore.Load(layout.Profile);
             var settings = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(layout.Settings))!;
             return new PackageItem(folder, profile.Project.CustomerName, ProfileSummary.Mode(profile.Project.Mode).Split(':')[0], profile.Project.SharePath,
-                ReadDate(settings["createdUtc"]) ?? Directory.GetCreationTime(folder), ReadDate(settings["engines"]?["getHelpExpiresUtc"]), services.Now());
+                ReadDate(settings["createdUtc"]) ?? Directory.GetCreationTime(folder), ReadDate(settings["engines"]?["getHelpExpiresUtc"]), services.Now(),
+                (bool?)settings["engines"]?["getHelp"] ?? false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProfileFormatException or System.Text.Json.JsonException or InvalidOperationException or FormatException)
         {

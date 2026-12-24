@@ -236,7 +236,7 @@ function Get-YSCapability {
     # Which engines work on this machine, and why not.
     $engines = $script:Context.Settings.engines
     $removal = $script:Context.Settings.removal
-    $result = [pscustomobject]@{ offScrub = $false; offScrubReason = ''; getHelp = $false; getHelpReason = '' }
+    $result = [pscustomobject]@{ offScrub = $false; offScrubReason = ''; getHelp = $false; getHelpReason = ''; getHelpSelectsVersion = [bool]$engines.getHelpSelectsVersion }
     if (-not $removal.enabled) { return $result }
     if (-not $engines.offScrub) { $result.offScrubReason = 'de OffScrub-scripts zitten niet in dit pakket' }
     elseif (-not (Test-YSVBScript)) { $result.offScrubReason = 'VBScript werkt niet op deze machine' }
@@ -423,6 +423,8 @@ function Invoke-YSRemovePhase {
             $state.user.approvedUtc = $null
             return New-YSOutcome -Type next -Phase user
         }
+        $needsInternet = @($fresh.remove | Where-Object { @($_.engines).Count -gt 0 -and $_.engines[0] -eq 'gethelp' }).Count -gt 0
+        if ($needsInternet -and -not (Test-YSInternet)) { return New-YSOutcome -Type wait -Phase user -Minutes 60 -Message 'Get Help heeft internet nodig en dat is er nu niet. Er wordt nog niets gewijzigd.' }
     }
     if (@($state.plan.remove).Count -eq 0) { return New-YSOutcome -Type next -Phase install }
 
@@ -545,7 +547,7 @@ function Invoke-YSInstallPhase {
         if ($state.installAttempts -gt 2 -and $state.installAttempts % 2 -eq 1) { $state.source = $null }
         if (-not $state.source) { $state.source = Invoke-YSStaging -InstallPlan $plan -Attempt ([math]::Floor(([int]$state.installAttempts - 1) / 2)) }
         Save-YSState
-        $result = Invoke-YSOfficeSetup -InstallPlan $plan -Source $state.source
+        $result = Invoke-YSOfficeSetup -InstallPlan $plan -Source $state.source -Attempt ([int]$state.installAttempts)
         if ($result.reboot) { $state.reboot.needed = $true }
         Add-YSTimeline "Installatie van Microsoft 365: $($result.text)." -Level $(if ($result.outcome -eq 'failed') { 'warning' } else { 'info' })
     }

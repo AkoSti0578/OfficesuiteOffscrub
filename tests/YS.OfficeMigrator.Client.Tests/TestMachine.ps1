@@ -20,7 +20,7 @@ function New-MsiOffice {
     $view = if ($Architecture -eq 'x64') { 'x64' } else { 'x86' }
     $platform = if ($Architecture -eq 'x64') { '1' } else { '0' }
     $key = if ($Major -eq 12) { $SetupId } else { "Office$Major.$SetupId" }
-    New-UninstallEntry $key $Name "$Major.0.4569.1506" $view '"C:\Program Files\Common Files\Microsoft Shared\OFFICE\Office Setup Controller\setup.exe" /uninstall'
+    New-UninstallEntry $key $Name "$Major.0.4569.1506" $view ('"C:\Program Files (x86)\Common Files\Microsoft Shared\OFFICE{0}\Office Setup Controller\setup.exe" /uninstall {1} /dll OSETUP.DLL' -f $Major, $SetupId)
     foreach ($lcid in @(0) + $Lcids) {
         New-UninstallEntry ('{{90{0:00}0000-{1}-{2:X4}-{3}000-0000000FF1CE}}' -f $Major, $Sku, $lcid, $platform) "$Name ($lcid)" "$Major.0.4569.1506" $view
     }
@@ -68,6 +68,11 @@ function New-TestMachine {
         BrokenOffScrub   = 0
         BrokenSetup      = 0
         BrokenGetHelp    = 0
+        BrokenUninstall  = 0
+        # Get Help as Microsoft offers it today: takes everything, works in the background and knows no -OfficeVersion.
+        GetHelpKnowsVersion = $false
+        BackgroundMinutes = 25
+        BackgroundDone   = $null
         SignatureValid   = $true
         # Called before every simulated command with the name of the tool; throw to simulate a power cut.
         BeforeCommand    = $null
@@ -107,7 +112,7 @@ function New-TestSettings {
             closeAppsCountdownMinutes = 15; restart = 'ifNeeded'; restartCountdownMinutes = 10; randomDelayMinutes = 0
         }
         client        = @{ allowServers = $false; allowDomainControllers = $false; allowMultiSessionHosts = $false; requireAcPower = $true; maxAttempts = 5 }
-        engines       = @{ offScrub = $true; getHelp = $true; getHelpExpiresUtc = '2027-03-20T00:00:00Z' }
+        engines       = @{ offScrub = $true; getHelp = $true; getHelpSelectsVersion = $false; getHelpExpiresUtc = $null }
     }
     foreach ($pair in @(@('removal', $Removal), @('install', $Install), @('user', $User), @('client', $Client), @('engines', $Engines))) {
         foreach ($key in $pair[1].Keys) { $settings[$pair[0]][$key] = $pair[1][$key] }
@@ -119,7 +124,7 @@ function New-TestPackage {
     <#
         Writes a complete package to a "share" and prepares the local copy the way the bootstrap does.
     #>
-    param([Parameter(Mandatory)] [string] $Folder, [hashtable] $Settings = (New-TestSettings))
+    param([Parameter(Mandatory)] [string] $Folder, [hashtable] $Settings = (New-TestSettings), [string] $InstallXml = '')
     $share = Join-Path $Folder 'share'
     $log = Join-Path $Folder 'log'
     $root = Join-Path $Folder 'local/YellowSpring/OfficeMigrator'
@@ -136,6 +141,7 @@ function New-TestPackage {
         'ODT/install.xml' = '<Configuration><Add OfficeClientEdition="64" Channel="MonthlyEnterprise" AllowCdnFallback="TRUE"><Product ID="O365ProPlusRetail"><Language ID="nl-nl" /><ExcludeApp ID="Groove" /><ExcludeApp ID="Lync" /><ExcludeApp ID="Publisher" /></Product></Add><Property Name="FORCEAPPSHUTDOWN" Value="TRUE" /><Updates Enabled="TRUE" Channel="MonthlyEnterprise" /><Display Level="None" AcceptEULA="TRUE" /></Configuration>'
         'settings.json' = ($Settings | ConvertTo-Json -Depth 8)
     }
+    if ($InstallXml) { $files['ODT/install.xml'] = $files['ODT/install.xml'].Replace('</Configuration>', "$InstallXml</Configuration>") }
     if ($Settings.install.architecture -eq 32) { $files['ODT/install.xml'] = $files['ODT/install.xml'].Replace('"64"', '"32"') }
     foreach ($name in $files.Keys) {
         $path = Join-Path $share $name
@@ -200,6 +206,18 @@ function Get-EntryMajor($Entry) {
     12
 }
 
+function Remove-MachineMsiProduct([int] $Major, [string] $SetupId) {
+    foreach ($parent in @($global:Machine.Msi | Where-Object { (Get-EntryMajor $_) -eq $Major -and ($_.Key -split '\.', 2)[-1] -eq $SetupId })) {
+        Remove-MachineMsi { (Get-EntryMajor $_) -eq $Major -and $_.DisplayName -match ('^' + [regex]::Escape($parent.DisplayName) + '( \(\d+\))?$') }
+    }
+}
+
+function Complete-MachineBackground {
+    # What Get Help started in the background is done after a while.
+    $m = $global:Machine
+    if ($m.BackgroundDone -and $m.Now -ge $m.BackgroundDone) { $m.Msi.Clear(); $m.ClickToRun.Clear(); $m.BackgroundDone = $null }
+}
+
 function Invoke-SimulatedProcess {
     param([string] $FilePath, [string] $Arguments)
     $m = $global:Machine
@@ -218,13 +236,22 @@ function Invoke-SimulatedProcess {
             if ($script -eq 'OffScrubc2r') { $m.ClickToRun.Clear(); break }
             $major = @{ OffScrub03 = 11; OffScrub07 = 12; OffScrub10 = 14; OffScrub_O15msi = 15; OffScrub_O16msi = 16 }[$script]
             if ($target -in 'ALL', 'CLIENTALL') { Remove-MachineMsi { (Get-EntryMajor $_) -eq $major }; break }
-            foreach ($id in $target -split ',') {
-                foreach ($parent in @($m.Msi | Where-Object { (Get-EntryMajor $_) -eq $major -and ($_.Key -split '\.', 2)[-1] -eq $id })) {
-                    Remove-MachineMsi { (Get-EntryMajor $_) -eq $major -and $_.DisplayName -match ('^' + [regex]::Escape($parent.DisplayName) + '( \(\d+\))?$') }
-                }
-            }
+            foreach ($id in $target -split ',') { Remove-MachineMsiProduct $major $id }
+        }
+        'OfficeClickToRun.exe' {
+            if ($Arguments -notmatch 'productstoremove=(\w+?)_\S* DisplayLevel=False ForceAppShutdown=True$') { $result.ExitCode = 1; break }
+            $id = $Matches[1]
+            foreach ($c in @($m.ClickToRun | Where-Object { $_.Major -eq 15 })) { $c.ProductIds = @($c.ProductIds | Where-Object { $_ -ne $id }); if ($c.ProductIds.Count -eq 0) { $m.ClickToRun.Remove($c) } }
         }
         'GetHelpCmd.exe' {
+            if (-not $m.GetHelpKnowsVersion) {
+                $result.Output = if ($Arguments -match '-OfficeVersion') { "Error: Invalid command line arguments`nUsage: GetHelpCmd.exe [options]" }
+                elseif ($m.GetHelpOutput.Count -gt 0) { $m.GetHelpOutput.Dequeue() }
+                else { "Starting Microsoft GetHelp Command Line Tool`nDiagnostic action completed.`nScenario completed successfully.`nExecutionResultDetails: Uninstall office is running in the background." }
+                if ($m.BrokenGetHelp -gt 0) { $m.BrokenGetHelp--; break }
+                if ($result.Output -match 'in the background') { $m.BackgroundDone = $m.Now.AddMinutes($m.BackgroundMinutes) }
+                break
+            }
             $output = if ($m.GetHelpOutput.Count -gt 0) { $m.GetHelpOutput.Dequeue() } else { '00: Successfully completed this scenario.' }
             $result.Output = "Get Help`n$output"
             if ($m.BrokenGetHelp -gt 0) { $m.BrokenGetHelp--; break }
@@ -243,6 +270,18 @@ function Invoke-SimulatedProcess {
             Remove-MachineMsi { $_.Key -eq $code }
         }
         'setup.exe' {
+            if ($FilePath -match 'OFFICE(\d\d)\\Office Setup Controller') {
+                $major = [int]$Matches[1]
+                $null = $Arguments -match '^/uninstall (\S+) /dll OSETUP\.DLL /config "([^"]+)"$'
+                $id = $Matches[1]
+                [xml]$xml = [IO.File]::ReadAllText($Matches[2])
+                # Without a silent configuration the real program waits for a click nobody can give.
+                if ($xml.Configuration.Product -ne $id -or $xml.Configuration.Display.Level -ne 'None') { $result.ExitCode = -1; $result.TimedOut = $true; break }
+                $result.ExitCode = Get-MachineCode $m.SetupCodes
+                if ($m.BrokenUninstall -gt 0) { $m.BrokenUninstall--; $result.ExitCode = 1603; break }
+                Remove-MachineMsiProduct $major $id
+                break
+            }
             $null = $Arguments -match '^/(\w+) "([^"]+)"'
             $verb = $Matches[1]
             [xml]$xml = [IO.File]::ReadAllText($Matches[2])
@@ -254,6 +293,11 @@ function Invoke-SimulatedProcess {
             }
             $result.ExitCode = Get-MachineCode $m.SetupCodes
             if ($m.BrokenSetup -gt 0) { $m.BrokenSetup--; break }
+            # The real tool stops completely when an old MSI version cannot be removed.
+            if ($xml.SelectSingleNode('/Configuration/RemoveMSI') -and $m.Msi.Count -gt 0) {
+                if ($m.BrokenUninstall -gt 0) { $result.ExitCode = 17002; break }
+                $m.Msi.Clear()
+            }
             foreach ($node in @($xml.SelectNodes('/Configuration/Remove/Product'))) {
                 foreach ($c in @($m.ClickToRun)) { $c.ProductIds = @($c.ProductIds | Where-Object { $_ -ne $node.ID }); if ($c.ProductIds.Count -eq 0) { $m.ClickToRun.Remove($c) } }
             }
@@ -284,12 +328,20 @@ function Initialize-TestMocks {
     Mock -ModuleName YSOfficeMigrator Get-YSUtcNow { $global:Machine.Now }
     Mock -ModuleName YSOfficeMigrator Get-YSLocalNow { $global:Machine.Now.ToLocalTime() }
     Mock -ModuleName YSOfficeMigrator Start-Sleep { }
+    Mock -ModuleName YSOfficeMigrator Wait-YSMinute { $global:Machine.Now = $global:Machine.Now.AddMinutes($Count) }
     Mock -ModuleName YSOfficeMigrator Get-YSUninstallEntry {
         if ($global:Machine.InventoryBroken -gt 0) { $global:Machine.InventoryBroken--; throw 'Het register is niet te lezen.' }
+        Complete-MachineBackground
         $global:Machine.Msi
-        foreach ($c in $global:Machine.ClickToRun) { foreach ($id in $c.ProductIds) { foreach ($language in $c.Languages) { New-UninstallEntry "$id - $language" "$id - $language" $c.Version } } }
+        foreach ($c in $global:Machine.ClickToRun) {
+            $program = if ($c.Major -eq 15) { 'C:\Program Files\Microsoft Office 15\ClientX64' } else { 'C:\Program Files\Common Files\Microsoft Shared\ClickToRun' }
+            foreach ($id in $c.ProductIds) {
+                foreach ($language in $c.Languages) { New-UninstallEntry "$id - $language" "$id - $language" $c.Version 'x64' ('"{0}\OfficeClickToRun.exe" scenario=install scenariosubtype=uninstall productstoremove={1}_{2}_x-none' -f $program, $id, $language) }
+            }
+        }
     }
     Mock -ModuleName YSOfficeMigrator Get-YSClickToRunConfiguration {
+        Complete-MachineBackground
         foreach ($c in $global:Machine.ClickToRun) { [pscustomobject]@{ Major = $c.Major; ProductIds = $c.ProductIds; Platform = $c.Platform; Version = $c.Version; CdnBaseUrl = $c.Channel; UpdateChannel = $c.Channel; InstallPath = $global:OfficeFolder } }
     }
     Mock -ModuleName YSOfficeMigrator Get-YSStorePackage { $global:Machine.Store }

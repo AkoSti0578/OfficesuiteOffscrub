@@ -29,7 +29,8 @@ function New-YSConfiguration {
         [Parameter(Mandatory)] $InstallPlan,
         [Parameter(Mandatory)] [ValidateSet('Configure', 'Download')] [string] $Purpose,
         [string] $SourcePath,
-        [string] $Version
+        [string] $Version,
+        [switch] $WithoutRemoveMsi
     )
     $xml = Get-YSConfigTemplate
     $add = $xml.SelectSingleNode('/Configuration/Add')
@@ -66,6 +67,8 @@ function New-YSConfiguration {
         }
     }
     else {
+        $removeMsi = $xml.SelectSingleNode('/Configuration/RemoveMSI')
+        if ($WithoutRemoveMsi -and $removeMsi) { $null = $xml.DocumentElement.RemoveChild($removeMsi) }
         $logging = $xml.CreateElement('Logging')
         $logging.SetAttribute('Level', 'Standard')
         $logging.SetAttribute('Path', $script:Context.LogFolder)

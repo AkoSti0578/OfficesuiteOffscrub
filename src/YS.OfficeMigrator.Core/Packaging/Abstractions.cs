@@ -9,8 +9,9 @@ public sealed class PackageException(string message, string solution, Exception?
     public string Solution { get; } = solution;
 }
 
-/// <param name="ExpiresUtc">Moment after which GetHelpCmd refuses to run, calculated conservatively.</param>
-public sealed record GetHelpFiles(string Folder, string Version, DateTime BuiltUtc, DateTime ExpiresUtc);
+/// <param name="ExpiresUtc">Moment after which GetHelpCmd refuses to run, calculated conservatively; null for builds without an end date.</param>
+/// <param name="SelectsVersion">False for builds that ignore the documentation and always remove every Office product.</param>
+public sealed record GetHelpFiles(string Folder, string Version, DateTime BuiltUtc, DateTime? ExpiresUtc, bool SelectsVersion);
 
 public sealed record OdtFile(string SetupPath, string Version);
 

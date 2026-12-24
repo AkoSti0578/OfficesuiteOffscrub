@@ -10,7 +10,7 @@ public enum MigrationMode
 
 public enum RemovalEngine
 {
-    /// <summary>OffScrub first, Get Help when OffScrub cannot run or did not finish the job.</summary>
+    /// <summary>OffScrub first, then the uninstall program of Office itself, then Get Help.</summary>
     Auto,
     OffScrub,
     GetHelp,

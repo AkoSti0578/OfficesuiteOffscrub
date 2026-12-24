@@ -6,7 +6,7 @@ using YS.OfficeMigrator.Core.Validation;
 
 namespace YS.OfficeMigrator.Core.Generators;
 
-/// <param name="GetHelpExpiresUtc">Null when Get Help is not part of the package.</param>
+/// <param name="GetHelpExpiresUtc">Null when Get Help is not part of the package, or has no end date.</param>
 /// <param name="HasOffScrub">False when the scripts were not available while generating.</param>
 /// <param name="SourceVersion">Version of the Office files on the share, or null when they are not included.</param>
 public sealed record PackageFacts(
@@ -16,7 +16,8 @@ public sealed record PackageFacts(
     bool HasOffScrub = true,
     bool HasGetHelp = true,
     string? SourceVersion = null,
-    bool HasCustomerLogo = false);
+    bool HasCustomerLogo = false,
+    bool GetHelpSelectsVersion = false);
 
 /// <summary>Writes settings.json, the only place where the client scripts get the choices of the engineer from.</summary>
 public static class SettingsGenerator
@@ -100,6 +101,7 @@ public static class SettingsGenerator
             {
                 ["offScrub"] = facts.HasOffScrub,
                 ["getHelp"] = facts.HasGetHelp,
+                ["getHelpSelectsVersion"] = facts is { HasGetHelp: true, GetHelpSelectsVersion: true },
                 ["getHelpExpiresUtc"] = facts.GetHelpExpiresUtc is { } expiry ? Utc(expiry) : null,
             },
         };

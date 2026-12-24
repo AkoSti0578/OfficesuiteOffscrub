@@ -134,7 +134,7 @@ public static class ProfileSummary
     {
         RemovalEngine.OffScrub => "Alleen OffScrub",
         RemovalEngine.GetHelp => "Alleen Get Help",
-        _ => "Automatisch: OffScrub, met Get Help als terugval",
+        _ => "Automatisch: OffScrub, dan Office zelf, dan Get Help",
     };
 
     public static string Source(OfficeSource source) => source switch

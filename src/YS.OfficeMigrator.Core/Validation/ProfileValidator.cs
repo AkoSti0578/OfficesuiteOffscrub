@@ -173,16 +173,20 @@ public static partial class ProfileValidator
                 new QuickFix("Installeren aanzetten", x => x.Install.Enabled = true));
         }
 
-        if (o.Engine != RemovalEngine.GetHelp && !offScrubAvailable)
+        if (o.Engine == RemovalEngine.OffScrub && !offScrubAvailable)
         {
             yield return Error("removal.offscrub.missing", step, "De OffScrub-scripts ontbreken nog",
-                "Voeg in deze stap de map met de scripts van Microsoft toe, of kies Get Help als engine. Get Help kent Office 2003 " +
-                "niet en kan geen losse producten behouden.",
-                new QuickFix("Get Help als engine kiezen", x =>
-                {
-                    x.Removal.Engine = RemovalEngine.GetHelp;
-                    x.Removal.Releases.Set(ReleaseKeys.Msi2003, false);
-                }));
+                "Voeg in deze stap de map met de scripts van Microsoft toe, of zet de engine op Automatisch. Dan gebruikt de client " +
+                "het verwijderprogramma van Office zelf.",
+                new QuickFix("Engine op Automatisch zetten", x => x.Removal.Engine = RemovalEngine.Auto));
+        }
+
+        if (o.Engine == RemovalEngine.Auto && !offScrubAvailable)
+        {
+            yield return Warning("removal.offscrub.absent", step, "OffScrub zit niet in dit pakket",
+                "De client gebruikt nu het verwijderprogramma van Office zelf. Dat verwijdert precies de gekozen producten en heeft geen " +
+                "VBScript of internet nodig. Een beschadigde oude Office kan het soms niet weghalen. Hebt u de scripts van Microsoft, " +
+                "voeg ze dan in deze stap toe.");
         }
 
         if (o.Engine == RemovalEngine.GetHelp && o.Releases.Contains(ReleaseKeys.Msi2003))
@@ -195,25 +199,26 @@ public static partial class ProfileValidator
 
         if (o.Engine == RemovalEngine.OffScrub && o.Releases.Contains(ReleaseKeys.C2R2010))
         {
-            yield return Error("removal.offscrub.c2r2010", step, "OffScrub kan Office 2010 Click-to-Run niet verwijderen",
-                "Voor die zeldzame versie bestaat geen OffScrub-script. Laat de engine op Automatisch staan of haal deze " +
-                "versie uit de selectie.",
+            yield return Warning("removal.offscrub.c2r2010", step, "OffScrub kan Office 2010 Click-to-Run niet verwijderen",
+                "Voor die zeldzame versie bestaat geen OffScrub-script. Staat hij op een machine, dan doet de client daar niets en " +
+                "meldt dat in het dashboard.",
                 new QuickFix("Engine op Automatisch zetten", x => x.Removal.Engine = RemovalEngine.Auto));
         }
 
         if (o.Engine == RemovalEngine.OffScrub)
         {
             yield return Warning("removal.offscrub.vbscript", step, "OffScrub heeft VBScript nodig",
-                "Vanaf de Windows 11-update van 2027 staat VBScript standaard uit. Zonder Get Help als terugval blijven die " +
+                "Vanaf de Windows 11-update van 2027 staat VBScript standaard uit. Met alleen OffScrub blijven die " +
                 "machines staan. De client controleert dit voordat er iets verwijderd wordt.",
                 new QuickFix("Engine op Automatisch zetten", x => x.Removal.Engine = RemovalEngine.Auto));
         }
 
-        if (o.Engine == RemovalEngine.GetHelp && Catalog.Families.Any(f => !o.Families.Contains(f.Key)))
+        if (o.Engine == RemovalEngine.GetHelp)
         {
-            yield return Warning("removal.gethelp.partial", step, "Get Help kan geen losse producten behouden",
-                "Get Help verwijdert altijd een hele versie. Staat er op een machine een product dat u wilt behouden van " +
-                "dezelfde versie, dan doet de client daar niets en meldt dat in het dashboard.",
+            yield return Warning("removal.gethelp.partial", step, "Get Help verwijdert alles of niets",
+                "De versie die Microsoft in december 2026 levert, kan anders dan de documentatie zegt geen Office-versie kiezen. Hij " +
+                "verwijdert alle Office-producten, werkt op de achtergrond en heeft internet nodig. Moet er op een machine iets blijven, " +
+                "zoals de Access Database Engine, dan doet de client daar niets en meldt dat in het dashboard. Test dit eerst in het lab.",
                 new QuickFix("Engine op Automatisch zetten", x => x.Removal.Engine = RemovalEngine.Auto));
         }
 
