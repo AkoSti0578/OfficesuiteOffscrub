@@ -13,6 +13,11 @@ $r=$y+'\OfficeMigrator';
 try{
 if(-not(Test-Path -LiteralPath $y)){$null=New-Item -ItemType Directory -Path $y};
 if((Get-Item -LiteralPath $y -Force).Attributes -match 'ReparsePoint' -or (Get-Acl -LiteralPath $y).Sddl -notmatch '^O:(SY|BA|S-1-5-80-)'){throw 'De map YellowSpring in ProgramData is niet door het systeem aangemaakt.'};
+# Whoever may rename this folder could put another one in its place. Creating files next to ours is normal and harmless.
+foreach($e in (Get-Acl -LiteralPath $y).Sddl -split '\('){
+$f=$e -split '[;)]';
+if($f.Count -gt 5 -and $f[0] -notmatch 'D$' -and $f[1] -notmatch '^(..)*IO' -and $f[5] -notmatch '^(SY|BA|CO|OW|LA|DA|S-1-5-80-)' -and $(if($f[2] -match '^0x'){[long]$f[2] -band 0x100D0040}else{$f[2] -match '^(..)*(SD|WD|WO|DT|FA|GA)'})){throw 'Gewone gebruikers mogen de map YellowSpring in ProgramData wijzigen of hernoemen. Herstel eerst de rechten op die map.'}
+};
 # A normal user may create folders in ProgramData. New-Item without -Force fails when the folder appeared in between.
 $new=-not(Test-Path -LiteralPath $r);
 if($new){$null=New-Item -ItemType Directory -Path $r};

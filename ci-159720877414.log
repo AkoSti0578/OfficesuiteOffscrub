@@ -1,0 +1,308 @@
+﻿2026-12-24T21:30:03.3319188Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {0fadceb3-aa2f-454a-ae57-ad34d7f8f0f7}
+Region: westus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Microsoft Windows Server 2025
+10.0.26100
+Datacenter
+##[endgroup]
+##[group]Runner Image
+Image: windows-2025-vs2026
+Version: 20261213.340.1
+Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v5' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+Download action repository 'actions/setup-dotnet@v5' (SHA:26b0ec14cb23fa6904739307f278c14f94c95bf1)
+Download action repository 'actions/upload-artifact@v5' (SHA:330a01c490aca151604b8cf639adc76d48f6c5d4)
+Complete job name: build
+##[group]Run actions/checkout@v5
+with:
+  repository: AkoSti0578/OfficesuiteOffscrub
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+##[endgroup]
+Syncing repository: AkoSti0578/OfficesuiteOffscrub
+##[group]Getting Git version info
+Working directory is 'D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub'
+[command]"C:\Program Files\Git\bin\git.exe" version
+git version 2.56.1.windows.2
+##[endgroup]
+Temporarily overriding HOME='D:\a\_temp\ffe4cbeb-4c94-4615-8c9f-ab4c9590d85f' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub
+Deleting the contents of 'D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub'
+##[group]Initializing the repository
+[command]"C:\Program Files\Git\bin\git.exe" init D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub
+Initialized empty Git repository in D:/a/OfficesuiteOffscrub/OfficesuiteOffscrub/.git/
+[command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/AkoSti0578/OfficesuiteOffscrub
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+[command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+[command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+[command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+[command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+##[endgroup]
+##[group]Fetching the repository
+[command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +becbab9a6f8de6bc813fe0c2a0ae560cde35ebfc:refs/remotes/origin/claude/laughing-fermi-rleppe
+From https://github.com/AkoSti0578/OfficesuiteOffscrub
+ * [new ref]         becbab9a6f8de6bc813fe0c2a0ae560cde35ebfc -> origin/claude/laughing-fermi-rleppe
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+[command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B claude/laughing-fermi-rleppe refs/remotes/origin/claude/laughing-fermi-rleppe
+Switched to a new branch 'claude/laughing-fermi-rleppe'
+branch 'claude/laughing-fermi-rleppe' set up to track 'origin/claude/laughing-fermi-rleppe'.
+##[endgroup]
+[command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+becbab9a6f8de6bc813fe0c2a0ae560cde35ebfc
+##[group]Run actions/setup-dotnet@v5
+with:
+  global-json-file: global.json
+  cache: false
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+##[endgroup]
+[command]"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -Sta -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -Command & 'D:\a\_actions\actions\setup-dotnet\v5\externals\install-dotnet.ps1' -SkipNonVersionedFiles -Runtime dotnet -Channel LTS
+dotnet-install: .NET Core Runtime with version '10.0.16' is already installed.
+[command]"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -Sta -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -Command & 'D:\a\_actions\actions\setup-dotnet\v5\externals\install-dotnet.ps1' -SkipNonVersionedFiles -Channel 10.0
+dotnet-install: .NET Core SDK with version '10.0.405' is already installed.
+##[group]Run # Tag v1.2.3 becomes version 1.2.3. MSI versions only support three numeric parts.
+# Tag v1.2.3 becomes version 1.2.3. MSI versions only support three numeric parts.
+if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') { $version = $Matches[1] }
+elseif ($env:GITHUB_REF -like 'refs/tags/*') { throw "Tag '$env:GITHUB_REF_NAME' is not a valid version (expected: v1.2.3)." }
+else { $version = "0.1.$env:GITHUB_RUN_NUMBER" }
+# Not "VERSION": MSBuild would read that as a property of every project.
+"MSI_VERSION=$version" >> $env:GITHUB_ENV
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+##[endgroup]
+##[group]Run dotnet test tests/YS.OfficeMigrator.Core.Tests -c Release
+dotnet test tests/YS.OfficeMigrator.Core.Tests -c Release
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+  Determining projects to restore...
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.Core\YS.OfficeMigrator.Core.csproj (in 2.97 sec).
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\tests\YS.OfficeMigrator.Core.Tests\YS.OfficeMigrator.Core.Tests.csproj (in 3.65 sec).
+  YS.OfficeMigrator.Core -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.Core\bin\Release\net10.0\YS.OfficeMigrator.Core.dll
+  YS.OfficeMigrator.Core.Tests -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\tests\YS.OfficeMigrator.Core.Tests\bin\Release\net10.0\YS.OfficeMigrator.Core.Tests.dll
+Test run for D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\tests\YS.OfficeMigrator.Core.Tests\bin\Release\net10.0\YS.OfficeMigrator.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.96]     YS.OfficeMigrator.Core.Tests.GpoTests.Structure_matches_a_real_backup [SKIP]
+  Skipped YS.OfficeMigrator.Core.Tests.GpoTests.Structure_matches_a_real_backup [1 ms]
+
+Passed!  - Failed:     0, Passed:   190, Skipped:     1, Total:   191, Duration: 1 s - YS.OfficeMigrator.Core.Tests.dll (net10.0)
+##[group]Run dotnet test tests/YS.OfficeMigrator.App.Tests -c Release
+dotnet test tests/YS.OfficeMigrator.App.Tests -c Release
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+  Determining projects to restore...
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.App\YS.OfficeMigrator.App.csproj (in 9.63 sec).
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\tests\YS.OfficeMigrator.App.Tests\YS.OfficeMigrator.App.Tests.csproj (in 9.65 sec).
+  1 of 3 projects are up-to-date for restore.
+  YS.OfficeMigrator.Core -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.Core\bin\Release\net10.0\YS.OfficeMigrator.Core.dll
+  YS.OfficeMigrator.App -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.App\bin\Release\net10.0-windows\win-x64\YS.OfficeMigrator.dll
+  YS.OfficeMigrator.App.Tests -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\tests\YS.OfficeMigrator.App.Tests\bin\Release\net10.0-windows\win-x64\YS.OfficeMigrator.App.Tests.dll
+Test run for D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\tests\YS.OfficeMigrator.App.Tests\bin\Release\net10.0-windows\win-x64\YS.OfficeMigrator.App.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    34, Skipped:     0, Total:    34, Duration: 6 s - YS.OfficeMigrator.App.Tests.dll (net10.0)
+##[group]Run dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=0.1.12 -o publish
+dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=0.1.12 -o publish
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+  Determining projects to restore...
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.Core\YS.OfficeMigrator.Core.csproj (in 429 ms).
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.App\YS.OfficeMigrator.App.csproj (in 429 ms).
+  YS.OfficeMigrator.Core -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.Core\bin\Release\net10.0\YS.OfficeMigrator.Core.dll
+  YS.OfficeMigrator.App -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\src\YS.OfficeMigrator.App\bin\Release\net10.0-windows\win-x64\YS.OfficeMigrator.dll
+  YS.OfficeMigrator.App -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\publish\
+##[group]Run dotnet build installer -c Release -p:VersionPrefix=0.1.12 -p:PublishDir=D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\publish\ -o artifacts
+dotnet build installer -c Release -p:VersionPrefix=0.1.12 -p:PublishDir=D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\publish\ -o artifacts
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+  Determining projects to restore...
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\installer\YS.OfficeMigrator.Installer.wixproj (in 946 ms).
+  YS.OfficeMigrator.Installer -> D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\artifacts\nl-NL\YS-Office-Migrator-0.1.12.msi
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:01:02.39
+##[group]Run dotnet build installer -c Release --no-incremental -p:VersionPrefix=0.0.1 -p:PublishDir=D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\publish\ -o D:\a\_temp\older
+dotnet build installer -c Release --no-incremental -p:VersionPrefix=0.0.1 -p:PublishDir=D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\publish\ -o D:\a\_temp\older
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+  Determining projects to restore...
+  Restored D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub\installer\YS.OfficeMigrator.Installer.wixproj (in 398 ms).
+  YS.OfficeMigrator.Installer -> D:\a\_temp\older\nl-NL\YS-Office-Migrator-0.0.1.msi
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:52.36
+##[group]Run $msi = @(Get-ChildItem artifacts -Recurse -Filter *.msi)
+$msi = @(Get-ChildItem artifacts -Recurse -Filter *.msi)
+if ($msi.Count -ne 1) { throw "Expected one MSI, found $($msi.Count)" }
+./installer/Test-Installer.ps1 -Msi $msi[0].FullName -OlderMsi (Get-ChildItem "$env:RUNNER_TEMP/older" -Recurse -Filter *.msi).FullName
+"$((Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash)  $($msi[0].Name)" | Set-Content "$($msi[0].FullName).sha256"
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+ok: the older version is installed silently
+ok: the new version replaced the older one
+ok: version 0.1.12 is newer than 0.0.1
+ok: the publisher is filled in
+ok: the program is in Program Files
+ok: the start menu has a shortcut
+ok: Payload\Share\bootstrap.ps1 travels with the program
+ok: Payload\Share\client\catalog.json travels with the program
+ok: Payload\Gpo\Deploy-YSOfficeGpo.ps1 travels with the program
+ok: Payload\Setup\New-YSOfficeShare.ps1 travels with the program
+ok: Tools\Sign-Scripts.ps1 travels with the program
+ok: Licenties\Microsoft.NETCore.App.Runtime.win-x64.txt travels with the program
+ok: the program keeps running
+ok: the window 'Nieuw profiel - YS Office Migrator' appears after 2 s
+ok: the program closes without questions when nothing was changed
+ok: the program ends normally
+ok: the program is gone from the list of installed programs
+ok: the program folder is gone
+ok: the shortcut is gone
+##[group]Run actions/upload-artifact@v5
+with:
+  name: YS-Office-Migrator-msi
+  path: artifacts/**/*.msi
+artifacts/**/*.sha256
+
+  if-no-files-found: error
+  compression-level: 6
+  overwrite: false
+  include-hidden-files: false
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SIGN: false
+  DOTNET_ROOT: C:\Program Files\dotnet
+  MSI_VERSION: 0.1.12
+##[endgroup]
+(node:9452) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+With the provided path, there will be 2 files uploaded
+Artifact name is valid!
+Root directory input is valid!
+Beginning upload of artifact content to blob storage
+(node:9452) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Uploaded bytes 8388608
+Uploaded bytes 16777216
+Uploaded bytes 25165824
+Uploaded bytes 33554432
+Uploaded bytes 41943040
+Uploaded bytes 49358433
+Finished uploading artifact content to blob storage!
+SHA256 digest of uploaded artifact zip is 6927f33fb65ec4f289efdd751804024f300b5eb722291fd9cd9ddc7878697572
+Finalizing artifact upload
+Artifact YS-Office-Migrator-msi.zip successfully finalized. Artifact ID 17802521695
+Artifact YS-Office-Migrator-msi has been successfully uploaded! Final size is 49358433 bytes. Artifact ID is 17802521695
+Artifact download URL: https://github.com/AkoSti0578/OfficesuiteOffscrub/actions/runs/51670325735/artifacts/17802521695
+Post job cleanup.
+Post job cleanup.
+[command]"C:\Program Files\Git\bin\git.exe" version
+git version 2.56.1.windows.2
+Temporarily overriding HOME='D:\a\_temp\be245269-d4ed-4b7e-a885-4351d0e4c532' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\OfficesuiteOffscrub\OfficesuiteOffscrub
+[command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+[command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+[command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+[command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+[command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+Cleaning up orphan processes
+Terminate orphan process: pid (8240) (VBCSCompiler)
+Terminate orphan process: pid (8732) (conhost)
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

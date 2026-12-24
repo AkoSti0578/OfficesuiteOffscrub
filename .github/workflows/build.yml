@@ -111,7 +111,7 @@ jobs:
           ./installer/Test-Installer.ps1 -Msi $msi[0].FullName -OlderMsi (Get-ChildItem "$env:RUNNER_TEMP/older" -Recurse -Filter *.msi).FullName
           "$((Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash)  $($msi[0].Name)" | Set-Content "$($msi[0].FullName).sha256"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: YS-Office-Migrator-msi
           path: |

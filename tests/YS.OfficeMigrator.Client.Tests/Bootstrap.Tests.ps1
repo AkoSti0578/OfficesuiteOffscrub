@@ -123,6 +123,8 @@ Describe 'Command in the GPO task' -Skip:(-not ($PSVersionTable.PSEdition -eq 'D
         $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $share = Join-Path $folder 'share'; $log = Join-Path $folder 'log'; $data = Join-Path $folder 'data'
         foreach ($path in $share, $log, $data) { $null = New-Item -ItemType Directory $path }
+        # The rights of the real ProgramData: users may create files and folders in it, and nothing more.
+        $null = & "$env:SystemRoot\System32\icacls.exe" $data /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-3-0:(OI)(CI)(IO)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-5-32-545:(CI)(WD,AD,WEA,WA)' /q
         [IO.File]::WriteAllText((Join-Path $share 'bootstrap.ps1'), 'param($SharePath, $LogPath, $ManifestHash) [IO.File]::WriteAllText("$LogPath\started.txt", "$SharePath|$ManifestHash")')
         $hash = (Get-FileHash (Join-Path $share 'bootstrap.ps1')).Hash
         function Invoke-Stub([string] $BootstrapHash = $hash) {
@@ -163,6 +165,16 @@ Describe 'Command in the GPO task' -Skip:(-not ($PSVersionTable.PSEdition -eq 'D
         $null = & "$env:SystemRoot\System32\icacls.exe" $folder /grant '*S-1-5-32-545:(OI)(CI)M' /q
         Invoke-Stub | Should -Be 1
         (Get-Content "$log\$env:COMPUTERNAME.start.json" -Raw | ConvertFrom-Json).message | Should -Match 'afwijkende rechten'
+        Test-Path "$log\started.txt" | Should -BeFalse
+    }
+
+    It 'refuses when users may rename the folder above it: <Rights>' -ForEach @(@{ Rights = '(OI)(CI)M' }, @{ Rights = '(DC)' }, @{ Rights = '(WDAC)' }) {
+        $null = New-Item -ItemType Directory "$data\YellowSpring"
+        $null = & "$env:SystemRoot\System32\icacls.exe" "$data\YellowSpring" /grant "*S-1-5-32-545:$Rights" /q
+        $LASTEXITCODE | Should -Be 0
+        Invoke-Stub | Should -Be 1
+        (Get-Content "$log\$env:COMPUTERNAME.start.json" -Raw | ConvertFrom-Json).message | Should -Match 'wijzigen of hernoemen'
+        Test-Path "$data\YellowSpring\OfficeMigrator" | Should -BeFalse
         Test-Path "$log\started.txt" | Should -BeFalse
     }
 }

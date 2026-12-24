@@ -36,7 +36,7 @@ Werk de blokken in volgorde af. Blok A en B zijn voorwaarde voor de rest.
 - [ ] **C2 Dry-run.** `powershell -ExecutionPolicy Bypass -File <share>\client\Start-YSMigration.ps1 -DryRun` op een machine met Office. *Verwacht:* negen fasen in het venster, niets gewijzigd.
 - [ ] **C3 Herhalen.** Draai na afloop vijf keer `gpupdate /target:computer`. *Verwacht:* er gebeurt niets meer. De taak stopt binnen een paar seconden.
 - [ ] **C4 Aangepast bestand.** Wijzig één teken in `settings.json` op de share. *Verwacht:* de client doet niets, gebeurtenis 910 noemt het bestand en het dashboard toont de machine.
-- [ ] **C5 Geplante map.** Maak als gewone gebruiker vooraf `C:\ProgramData\YellowSpring\OfficeMigrator`. *Verwacht:* de taak weigert en meldt dat de map niet door het systeem is gemaakt.
+- [ ] **C5 Geplante map.** Maak als gewone gebruiker vooraf `C:\ProgramData\YellowSpring\OfficeMigrator`. *Verwacht:* de taak weigert en meldt dat de map niet door het systeem is gemaakt. Geef daarna op een andere machine gewone gebruikers wijzigrechten op `C:\ProgramData\YellowSpring`. *Verwacht:* ook dan een weigering.
 - [ ] **C6 Uitvoeringsbeleid.** Zet per GPO het uitvoeringsbeleid op AllSigned. *Verwacht:* zonder ondertekening een duidelijke melding, met een ondertekend pakket werkt het.
 - [ ] **C7 AppLocker of App Control.** Dwing een scriptregel af. *Verwacht:* bij Constrained Language Mode doet de client niets en meldt dat. Met een toegestaan certificaat werkt het. Let ook op de melding aan de gebruiker, die in de sessie van de gebruiker draait.
 - [ ] **C8 Defender.** Kijk tijdens C1, D1 en D4 in Defender (for Endpoint) of er iets wordt gemeld.
