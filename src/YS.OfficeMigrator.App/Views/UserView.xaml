@@ -95,7 +95,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <ui:Field Label="Minuten om werk op te slaan" HintText="Aftelklok na de uiterste datum." Codes="user.close*"><ui:NumberBox Value="{Binding Profile.User.CloseAppsCountdownMinutes}" Minimum="1" Maximum="240" Step="5" /></ui:Field>
             <ui:Field Grid.Column="2" Label="Spreiding in minuten" HintText="Elke machine start op een willekeurig moment, zodat de share niet overbelast raakt." Codes="user.delay*"><ui:NumberBox Value="{Binding Profile.User.RandomDelayMinutes}" Maximum="720" Step="15" /></ui:Field>
-            <ui:Field Grid.Row="1" Label="Computer opnieuw opstarten" Codes="user.restart.never" Margin="0">
+            <ui:Field Grid.Row="1" Label="Computer opnieuw opstarten" Codes="user.restart.never user.restart.gethelp" Margin="0">
               <StackPanel Orientation="Horizontal">
                 <RadioButton Style="{StaticResource Segment}" Content="Als het nodig is" GroupName="Restart" IsChecked="{Binding Profile.User.Restart, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RestartMode.IfNeeded}}" />
                 <RadioButton Style="{StaticResource Segment}" Content="Altijd" GroupName="Restart" IsChecked="{Binding Profile.User.Restart, Converter={x:Static ui:Convert.Is}, ConverterParameter={x:Static m:RestartMode.Always}}" />

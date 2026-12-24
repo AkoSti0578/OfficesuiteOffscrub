@@ -151,6 +151,32 @@ function Get-YSUninstallCommand {
     [pscustomobject]@{ path = $path; arguments = $arguments }
 }
 
+function Get-YSUninstallRecord {
+    # What Windows has on record for one product of the plan. Click-to-Run has one record per language.
+    param([Parameter(Mandatory)] [string] $Target, [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Entries)
+    $technology, $major, $id = $Target -split '\|', 3
+    if ($technology -eq 'C2R') { return @($Entries | Where-Object { $_.Key -match ('^' + [regex]::Escape($id) + ' - [a-z-]+$') }) }
+    $key = if ([int]$major -eq 12) { $id } else { "Office$major.$id" }
+    @($Entries | Where-Object { $_.Key -eq $key } | Select-Object -First 1)
+}
+
+function Get-YSTargetWithoutUninstaller {
+    <#
+    .SYNOPSIS
+        Products that cannot be removed with their own uninstall program, because it is gone or unknown. Checked before
+        anything starts: a machine on which nothing can work keeps the Office it has.
+    #>
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Products)
+    $own = @($Products | Where-Object { $_.productId -and (($_.technology -eq 'MSI' -and $_.major -ge 12) -or ($_.technology -eq 'C2R' -and $_.major -eq 15)) })
+    if ($own.Count -eq 0) { return }
+    $entries = @(Get-YSUninstallEntry)
+    foreach ($product in $own) {
+        $target = Get-YSProductKey $product
+        $records = @(Get-YSUninstallRecord -Target $target -Entries $entries)
+        if ($records.Count -eq 0 -or @($records | Where-Object { -not (Get-YSUninstallCommand $_.UninstallString) }).Count -gt 0) { $target }
+    }
+}
+
 function Join-YSRemovalAnswer {
     param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Answers)
     $failed = @($Answers | Where-Object { $_.outcome -eq 'failed' })
@@ -176,11 +202,7 @@ function Invoke-YSOfficeUninstaller {
     foreach ($target in @($Step.targets)) {
         $technology, $major, $id = $target -split '\|', 3
         if ($technology -eq 'C2R' -and [int]$major -ge 16) { $modern += $id; continue }
-        $records = if ($technology -eq 'C2R') { @($entries | Where-Object { $_.Key -match ('^' + [regex]::Escape($id) + ' - [a-z-]+$') }) }
-        else {
-            $key = if ([int]$major -eq 12) { $id } else { "Office$major.$id" }
-            @($entries | Where-Object { $_.Key -eq $key } | Select-Object -First 1)
-        }
+        $records = @(Get-YSUninstallRecord -Target $target -Entries $entries)
         foreach ($record in $records) {
             # One command can take all languages of a product along.
             if (Wait-YSRemoval -Targets @($target) -Minutes 0) { break }

@@ -580,7 +580,13 @@ public static partial class ProfileValidator
                 new QuickFix("Op 10 minuten zetten", x => x.User.RestartCountdownMinutes = 10));
         }
 
-        if (o.Restart == RestartMode.Never && p.Removal.Enabled)
+        if (o.Restart == RestartMode.Never && p.Removal is { Enabled: true, Engine: RemovalEngine.GetHelp })
+        {
+            yield return Error("user.restart.gethelp", step, "Get Help heeft een herstart nodig",
+                "Get Help ruimt op de achtergrond op. Zonder herstart kan het de nieuwe Office weer weghalen.",
+                new QuickFix("Alleen herstarten als het nodig is", x => x.User.Restart = RestartMode.IfNeeded));
+        }
+        else if (o.Restart == RestartMode.Never && p.Removal.Enabled)
         {
             yield return Warning("user.restart.never", step, "Een herstart kan nodig zijn om verder te gaan",
                 "Na het verwijderen is soms een herstart nodig. Staat die uit, dan heeft de gebruiker geen Office tot hij zelf herstart.",

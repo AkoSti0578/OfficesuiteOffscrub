@@ -9,8 +9,24 @@ Waar de opdracht ruimte liet, is steeds de veiligste optie gekozen. Per keuze st
 De officiële repository `OfficeDev/Office-IT-Pro-Deployment-Scripts` bestaat niet meer. De scripts zijn daarom **niet** meegeleverd en ook niet uit een willekeurige kopie op GitHub gehaald: code die als SYSTEM op klantmachines draait, moet van een aantoonbaar zuivere bron komen.
 
 - Heeft u de scripts nog van vroeger, wijs in stap 2 dan de map aan. De app zet ze ongewijzigd in het pakket, met hun SHA256 in het manifest.
-- Zonder scripts kiest u Get Help als engine. Dat is ook de route die Microsoft ondersteunt. Office 2003 kan daar niet mee, en losse producten behouden ook niet.
+- Zonder scripts werkt de tool ook: de engine Automatisch gebruikt dan het verwijderprogramma van Office zelf. Zie hieronder.
 - De client vertrouwt de scripts niet op hun naam. Hij leest vóór gebruik welke switches er echt in staan, en controleert na afloop zelf wat er nog geïnstalleerd is.
+
+### Get Help
+
+Get Help is volgens Microsoft de opvolger van OffScrub. Het programma dat Microsoft nu aanbiedt, doet alleen niet wat de documentatie zegt: het kan geen versie kiezen, verwijdert alles, werkt op de achtergrond verder en heeft internet nodig. Dat is in het programma zelf nagelezen, zie [BRONNEN.md](BRONNEN.md#get-help). Daarom:
+
+- **Het is de laatste keus in plaats van de eerste terugval.** De engine Automatisch probeert OffScrub, dan het verwijderprogramma van Office zelf, dan Get Help.
+- **Het wordt alleen gebruikt waar alles weg mag.** Staat er een product dat moet blijven, zoals de Access Database Engine, dan start de client Get Help niet.
+- **Het wordt niet gebruikt als herstarten uitstaat.** Het kan dan nog op de achtergrond bezig zijn en de nieuwe Office weer weghalen.
+- **Het houdt niets tegen.** Lukt het downloaden niet, dan maakt de app het pakket zonder Get Help en zegt dat erbij.
+- **Het herstelt vanzelf.** Brengt Microsoft een versie uit die `-OfficeVersion` kent, dan ziet de app dat bij het genereren, inclusief de vervaldatum van 90 dagen.
+
+### Het verwijderprogramma van Office zelf
+
+Elke Office-installatie met Windows Installer (2007 t/m 2016) brengt een eigen verwijderprogramma mee, met een door Microsoft beschreven stille stand. Voor Click-to-Run doet de Office Deployment Tool hetzelfde. Die route heeft geen VBScript, internet of extra bestanden nodig en verwijdert precies wat u kiest. Een beschadigde installatie krijgt hij soms niet weg; daar is OffScrub sterker. Hebt u die scripts, voeg ze dan toe.
+
+De client kijkt vooraf of het verwijderprogramma er staat, in de vaste map van Office. Een vreemde opdracht in het register voert hij niet uit. Is er geen enkele bruikbare methode, dan blijft de oude Office staan en krijgt de machine status Aandacht.
 
 ### Office wordt nooit verwijderd zonder vangnet
 
@@ -37,7 +53,7 @@ Deze repository is openbaar. Er staan geen klantgegevens in en dat moet zo blijv
 | Eén `catalog.json` voor app en client | Productnamen, GUID's en regels kunnen niet uit elkaar lopen. |
 | Vaste clientscripts, instellingen in `settings.json` | Er wordt geen PowerShell gegenereerd. Daardoor zijn de scripts te lezen, te testen en te ondertekenen. |
 | Get Help en ODT worden bij het genereren gedownload | Alleen via HTTPS van Microsoft, en alleen met een geldige handtekening van Microsoft. |
-| Vervaldatum van Get Help = vroegste aannemelijke datum + 90 dagen | Liever een week te vroeg waarschuwen dan een engine die niet meer start. |
+| Vervaldatum van Get Help, als die er is = vroegste aannemelijke datum + 90 dagen | Liever een week te vroeg waarschuwen dan een engine die niet meer start. |
 | Aparte shares voor pakket en log | Computers schrijven in de log. Dat hoort niet bij bestanden die als SYSTEM draaien. |
 
 ## Verwijderen en installeren
@@ -46,6 +62,7 @@ Deze repository is openbaar. Er staan geen klantgegevens in en dat moet zo blijv
 |---|---|
 | Onbekende Office-producten en serverproducten blijven altijd staan | Melden is veilig, gokken niet. |
 | `RemoveMSI` gaat alleen mee als alle MSI-versies 2007 t/m 2016 geselecteerd zijn en alles wat blijft is uit te zonderen | Anders verwijdert Microsoft 365 alsnog iets wat u wilde behouden. |
+| `RemoveMSI` gaat alleen bij de eerste installatiepoging mee | Mislukt het, dan stopt de ODT de hele installatie. Een restant van oude Office mag Microsoft 365 niet tegenhouden. |
 | OffScrub krijgt nooit `/BYPASS` | Die switch slaat controles over. |
 | Kan een oud product niet weg, dan gaat de installatie na drie rondes toch door | Een gebruiker met Microsoft 365 en een restant is beter af dan een zonder Office. De machine krijgt status Aandacht. |
 | Afwijkend updatekanaal na installatie is een waarschuwing | Meestal zet een GPO of Cloud Update dat terug. Opnieuw installeren helpt dan niet. |

@@ -15,7 +15,7 @@ BeforeAll {
         @(InModuleScope YSOfficeMigrator { (Get-YSInventory).products })
     }
     function Get-Plan([object[]] $Products, [hashtable] $Capabilities = @{}, [string] $Language = 'nl-nl', [string[]] $Template = @('O365ProPlusRetail')) {
-        $all = @{ offScrub = $true; offScrubReason = ''; getHelp = $true; getHelpReason = ''; getHelpSelectsVersion = $false }
+        $all = @{ offScrub = $true; offScrubReason = ''; getHelp = $true; getHelpReason = ''; getHelpSelectsVersion = $false; withoutUninstaller = @() }
         foreach ($key in $Capabilities.Keys) { $all[$key] = $Capabilities[$key] }
         InModuleScope YSOfficeMigrator -Parameters @{ p = $Products; c = [pscustomobject]$all; l = $Language; t = $Template } { New-YSPlan -Products $p -Capabilities $c -SystemLanguage $l -TemplateProducts $t }
     }
@@ -171,6 +171,15 @@ Describe 'Plan' {
         $products = Get-Products -Msi (@($office) + @($engine))
         (Get-Plan $products).remove[0].engines | Should -Be 'offscrub', 'office'
         (Get-Plan $products -Capabilities @{ getHelpSelectsVersion = $true }).remove[0].engines | Should -Be 'offscrub', 'office', 'gethelp'
+    }
+
+    It 'does not count on an uninstall program that is not there' {
+        $products = Get-Products -Msi (New-MsiOffice -Major 16 -SetupId PROPLUS -Sku 0011 -Name 'Office 2016')
+        $missing = @{ withoutUninstaller = @('MSI|16|PROPLUS') }
+        (Get-Plan $products -Capabilities $missing).remove[0].engines | Should -Be 'offscrub', 'gethelp'
+        $plan = Get-Plan $products -Capabilities ($missing + @{ offScrub = $false; offScrubReason = 'x'; getHelp = $false; getHelpReason = 'y' })
+        $plan.action | Should -Be 'blocked'
+        $plan.blocked -join ' ' | Should -Match 'het eigen verwijderprogramma ontbreekt'
     }
 
     It 'uses only what the engineer chose: <Setting> gives <Expected>' -ForEach @(

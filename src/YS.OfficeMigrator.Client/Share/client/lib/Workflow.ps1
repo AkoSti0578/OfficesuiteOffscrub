@@ -236,7 +236,7 @@ function Get-YSCapability {
     # Which engines work on this machine, and why not.
     $engines = $script:Context.Settings.engines
     $removal = $script:Context.Settings.removal
-    $result = [pscustomobject]@{ offScrub = $false; offScrubReason = ''; getHelp = $false; getHelpReason = ''; getHelpSelectsVersion = [bool]$engines.getHelpSelectsVersion }
+    $result = [pscustomobject]@{ offScrub = $false; offScrubReason = ''; getHelp = $false; getHelpReason = ''; getHelpSelectsVersion = [bool]$engines.getHelpSelectsVersion; withoutUninstaller = @() }
     if (-not $removal.enabled) { return $result }
     if (-not $engines.offScrub) { $result.offScrubReason = 'de OffScrub-scripts zitten niet in dit pakket' }
     elseif (-not (Test-YSVBScript)) { $result.offScrubReason = 'VBScript werkt niet op deze machine' }
@@ -244,6 +244,8 @@ function Get-YSCapability {
     $expires = ConvertTo-YSUtc $engines.getHelpExpiresUtc
     if (-not $engines.getHelp) { $result.getHelpReason = 'Get Help zit niet in dit pakket' }
     elseif ($expires -and (Get-YSUtcNow) -ge $expires) { $result.getHelpReason = "Get Help is verlopen op $($expires.ToString('d-M-yyyy')); ververs het pakket" }
+    # Without a restart its work in the background could still be going on and take the new Office along.
+    elseif (-not $engines.getHelpSelectsVersion -and $script:Context.Settings.user.restart -eq 'never') { $result.getHelpReason = 'Get Help heeft een herstart nodig en herstarten staat uit' }
     else { $result.getHelp = $true }
     $result
 }
@@ -251,7 +253,9 @@ function Get-YSCapability {
 function Get-YSCurrentPlan {
     param([Parameter(Mandatory)] $Inventory)
     $installing = $script:Context.Settings.install.enabled
-    New-YSPlan -Products @($Inventory.products) -Capabilities (Get-YSCapability) `
+    $capabilities = Get-YSCapability
+    $capabilities.withoutUninstaller = @(Get-YSTargetWithoutUninstaller -Products @($Inventory.products))
+    New-YSPlan -Products @($Inventory.products) -Capabilities $capabilities `
         -SystemLanguage $(if ($installing) { Get-YSSystemLanguage } else { '' }) -TemplateProducts $(if ($installing) { @(Get-YSTemplateProduct) } else { @() })
 }
 
@@ -310,7 +314,7 @@ function Format-YSPlan {
 function Get-YSPlanFingerprint {
     param([Parameter(Mandatory)] $Plan)
     $install = if ($Plan.install) { '{0};{1};{2};{3};{4}' -f $Plan.install.needed, ($Plan.install.products -join ','), ($Plan.install.languages -join ','), $Plan.install.architecture, $Plan.install.migrateArch }
-    '{0}#{1}#{2}' -f $Plan.action, (@($Plan.remove | ForEach-Object { $_.targets } | Sort-Object) -join ','), $install
+    '{0}#{1}#{2}' -f $Plan.action, (@($Plan.remove | ForEach-Object { $engines = $_.engines -join '+'; $_.targets | ForEach-Object { "$_ $engines" } } | Sort-Object) -join ','), $install
 }
 
 function Invoke-YSStagePhase {

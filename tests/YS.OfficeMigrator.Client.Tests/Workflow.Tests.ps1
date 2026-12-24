@@ -437,9 +437,11 @@ Describe 'Client' {
             $office[0].UninstallString = '"C:\Users\piet\setup.exe" /uninstall PROPLUS'
             $null = New-TestMachine -Msi $office
             $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Engines @{ offScrub = $false; getHelp = $false }))
-            Get-CommandIndex '/uninstall' | Should -Be -1
+            # Known before anything starts, so the old Office stays.
             $state.status | Should -Be 'attention'
-            @($state.timeline | Where-Object { $_.message -match 'verwijderprogramma van .* ontbreekt' }) | Should -Not -BeNullOrEmpty
+            $state.message | Should -Match 'het eigen verwijderprogramma ontbreekt'
+            $state.removalStarted | Should -BeFalse
+            $Machine.Commands.Count | Should -Be 0
         }
 
         It 'uses Get Help as the last resort, waits for its work in the background and restarts before installing' {
@@ -459,6 +461,14 @@ Describe 'Client' {
             Get-CommandIndex 'configure\.xml' | Should -Be -1
             @($state.timeline | Where-Object { $_.message -match 'anderhalf uur' }).Count | Should -Be 1
             (Invoke-ClientUntilDone $package).status | Should -Be 'completed'
+        }
+
+        It 'does not use a Get Help that works in the background when restarting is switched off' {
+            $null = New-TestMachine -Msi (New-Office2010)
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings (New-TestSettings -Removal @{ engine = 'getHelp' } -User @{ restart = 'never' }))
+            $state.status | Should -Be 'attention'
+            $state.message | Should -Match 'herstarten staat uit'
+            $Machine.Commands.Count | Should -Be 0
         }
 
         It 'never uses a Get Help that takes everything when something has to stay' {

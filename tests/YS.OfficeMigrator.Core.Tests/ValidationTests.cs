@@ -62,6 +62,7 @@ public class ValidationTests
         { "user.window", p => { p.User.Behaviour = UserBehaviour.TimeWindow; p.User.WindowDays = WeekDays.None; } },
         { "user.close", p => p.User.CloseAppsCountdownMinutes = 0 },
         { "user.restart.countdown", p => p.User.RestartCountdownMinutes = 0 },
+        { "user.restart.gethelp", p => { p.User.Restart = RestartMode.Never; p.Removal.Engine = RemovalEngine.GetHelp; } },
         { "user.delay", p => p.User.RandomDelayMinutes = 1000 },
         { "gpo.name", p => p.Deployment.GpoName = "" },
         { "gpo.name.default", p => p.Deployment.GpoName = "Default Domain Policy" },

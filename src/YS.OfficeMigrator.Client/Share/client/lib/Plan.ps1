@@ -128,6 +128,7 @@ function Get-YSRemovalStep {
     $clickToRun = @($Remove | Where-Object { $_.technology -eq 'C2R' })
     # Builds of Get Help that cannot choose a version remove every Office product there is.
     $mayTakeAll = $Capabilities.getHelpSelectsVersion -or $Kept.Count -eq 0
+    $hasUninstaller = { param($products) @($products | Where-Object { @($Capabilities.withoutUninstaller) -contains (Get-YSProductKey $_) }).Count -eq 0 }
 
     foreach ($product in @($Remove | Where-Object { $_.technology -eq 'APPX' })) {
         New-YSRemovalStep -Kind 'appx' -Title $product.name -Major 16 -Engines @('appx') -Products @($product)
@@ -146,7 +147,7 @@ function Get-YSRemovalStep {
         # OffScrub accepts "everything" or a list of setup IDs. Office 2003 and the runtimes have only a product code.
         if ($withSetup.Count -gt 0 -or ($all -and $major -eq 11)) {
             $products = if ($all -and $major -eq 11) { $group.Group } else { $withSetup }
-            $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -OfficePossible ($major -ne 11) -GetHelpPossible ($wholeVersion -and [bool]$release.getHelp))
+            $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -OfficePossible ($major -ne 11 -and (& $hasUninstaller $withSetup)) -GetHelpPossible ($wholeVersion -and [bool]$release.getHelp))
             # Office 2003 is a normal Windows Installer product without a setup program of its own.
             if ($major -eq 11 -and ($engines -contains 'offscrub' -or $script:Context.Settings.removal.engine -eq 'auto')) { $engines += 'msiexec' }
             New-YSRemovalStep -Kind 'msi' -Title $release.name -Major $major -Engines $engines -Products $products -All ($all -and ($withCode.Count -eq 0 -or $major -eq 11)) -Script $release.offScrub -GetHelp @($release.getHelp | Where-Object { $_ })
@@ -168,7 +169,7 @@ function Get-YSRemovalStep {
         # OffScrubc2r removes the complete Click-to-Run installation, so it may only run when nothing has to stay.
         $versions = @($modern | ForEach-Object { $key = $_.release; ($releases | Where-Object { $_.key -eq $key }).getHelp } | Where-Object { $_ } | Select-Object -Unique)
         $msiStays = @($Kept | Where-Object { $_.technology -eq 'MSI' -and $_.major -ge 15 }).Count -gt 0
-        $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -OfficePossible $true -GetHelpPossible ($mayTakeAll -and -not $msiStays -and $versions.Count -gt 0))
+        $engines = @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $true -OfficePossible (& $hasUninstaller $modern) -GetHelpPossible ($mayTakeAll -and -not $msiStays -and $versions.Count -gt 0))
         New-YSRemovalStep -Kind 'c2r' -Title 'Office Click-to-Run' -Major 16 -Engines $engines -Products $modern -All $true -Script 'OffScrubc2r.vbs' -GetHelp $versions
         return
     }
@@ -181,7 +182,7 @@ function Get-YSRemovalStep {
     if ($modern15.Count -gt 0) {
         $possible = $mayTakeAll -and @($Kept | Where-Object { $_.major -eq 15 }).Count -eq 0
         # OffScrubc2r would take the products that stay, so here the program of Office itself is allowed with every setting.
-        $engines = @('office') + @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $false -GetHelpPossible $possible)
+        $engines = @(if (& $hasUninstaller $modern15) { 'office' }) + @(Get-YSEngineOrder -Capabilities $Capabilities -OffScrubPossible $false -GetHelpPossible $possible)
         New-YSRemovalStep -Kind 'c2r' -Title 'Office 2013 Click-to-Run' -Major 15 -Engines $engines -Products $modern15 -All $true -GetHelp @('2013')
     }
 }
@@ -332,6 +333,7 @@ function Get-YSNoEngineReason {
         if (-not $Step.script) { $why += 'OffScrub kent deze versie niet' }
         elseif (-not $Capabilities.offScrub) { $why += $Capabilities.offScrubReason }
     }
+    if (@($Step.targets | Where-Object { @($Capabilities.withoutUninstaller) -contains $_ }).Count -gt 0) { $why += 'het eigen verwijderprogramma ontbreekt of is beschadigd' }
     if ($setting -ne 'offScrub') {
         if (-not $Capabilities.getHelp) { $why += $Capabilities.getHelpReason }
         elseif (@($Step.getHelp).Count -eq 0) { $why += 'Get Help ondersteunt deze versie niet' }

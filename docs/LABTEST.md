@@ -12,8 +12,8 @@ Werk de blokken in volgorde af. Blok A en B zijn voorwaarde voor de rest.
 - [ ] **A2 Stil installeren en bijwerken.** `msiexec /i <nieuwere msi> /qn` over een oudere versie. *Verwacht:* één vermelding in Programma's en onderdelen. (Draait ook in de pipeline.)
 - [ ] **A3 Hoge resolutie.** Open de app op 150% en 200%, en versleep hem tussen twee schermen met verschillende schaling. *Verwacht:* scherpe tekst, niets valt buiten beeld.
 - [ ] **A4 Alleen toetsenbord.** Loop de wizard door met Tab, pijlen, spatie, Enter en Alt+letter. *Verwacht:* de focus is altijd zichtbaar en alles is te bedienen.
-- [ ] **A5 Downloads.** Genereer een pakket met Get Help, ODT en Office-bron. *Verwacht:* alle drie worden opgehaald, de handtekening klopt, de vervaldatum van Get Help is zichtbaar. Noteer de duur en de grootte van `1_Share\ODT\Office`.
-- [ ] **A6 Vervaldatum van Get Help.** Vergelijk de datum in de app met de aanmaakdatum van `GetHelpCmd.exe` in de zip. *Verwacht:* de app noemt dezelfde datum of een eerdere, nooit een latere.
+- [ ] **A5 Downloads.** Genereer een pakket met Get Help, ODT en Office-bron. *Verwacht:* alle drie worden opgehaald, de handtekening klopt, de app meldt of Get Help een vervaldatum heeft. Noteer de duur en de grootte van `1_Share\ODT\Office`.
+- [ ] **A6 Pakket zonder extra's.** Genereer een pakket zonder OffScrub-scripts, en een keer met `aka.ms` geblokkeerd. *Verwacht:* een waarschuwing over OffScrub, een melding dat Get Help er niet in zit, en een compleet pakket.
 - [ ] **A7 config.office.com.** Exporteer daar een configuratie en importeer hem in stap 3. *Verwacht:* de keuzes kloppen en de app meldt wat niet is overgenomen.
 
 ## B. Share en GPO
@@ -46,7 +46,7 @@ Werk de blokken in volgorde af. Blok A en B zijn voorwaarde voor de rest.
 Controleer na elk scenario: Word start en activeert, de talen kloppen, het dashboard zegt Klaar en `C:\ProgramData\YellowSpring\OfficeMigrator` bevat alleen nog logbestanden en de markering.
 
 - [ ] **D1 Office 2016 MSI, met OffScrub.** *Verwacht:* 2016 weg, Microsoft 365 erop. Vergelijk de exitcode in `migration.log` met BRONNEN.
-- [ ] **D2 Office 2016 MSI, met Get Help.** *Verwacht:* hetzelfde. Let op of `GetHelpCmd.exe` als SYSTEM werkt zonder aangemelde gebruiker, en noteer de tekst en de code uit het log.
+- [ ] **D2 Office 2016 MSI, met alleen Get Help.** *Verwacht:* Office verdwijnt binnen 90 minuten, daarna een herstart en Microsoft 365. **Belangrijkste vraag:** werkt `GetHelpCmd.exe` als SYSTEM zonder aangemelde gebruiker? Noteer de tekst uit het log. Werkt het niet, gebruik deze engine dan niet.
 - [ ] **D3 Office 2010 of 2013 MSI met Nederlands taalpakket.** Taalkeuze "zelfde talen als voorheen". *Verwacht:* dezelfde talen terug.
 - [ ] **D4 Voorgeïnstalleerde consumentenversie** (`O365HomePremRetail`). *Verwacht:* weg, zakelijke versie erop.
 - [ ] **D5 Gemengd:** Office 2010 MSI, Visio 2016 MSI en consumenten-M365. Visio op "alleen waar het al stond". *Verwacht:* alles weg, Microsoft 365 met Visio erop.
@@ -55,9 +55,12 @@ Controleer na elk scenario: Word start en activeert, de talen kloppen, het dashb
 - [ ] **D8 Access Database Engine 2016.** Met gelijke bitversie. *Verwacht:* blijft staan en werkt nog. Met andere bitversie: de machine krijgt status Aandacht en er is niets verwijderd.
 - [ ] **D9 Eén Click-to-Run-product weg**, bijvoorbeeld Project 2019 naast Microsoft 365. *Verwacht:* alleen Project verdwijnt.
 - [ ] **D10 Office uit de Microsoft Store.** *Verwacht:* weg voor alle gebruikers, ook na het aanmaken van een nieuw profiel.
-- [ ] **D11 Zonder VBScript.** Verwijder de functie VBScript (`Remove-WindowsCapability`). *Verwacht:* engine Automatisch gebruikt Get Help. Engine "alleen OffScrub" verwijdert niets en meldt het.
+- [ ] **D11 Zonder VBScript.** Verwijder de functie VBScript (`Remove-WindowsCapability`). *Verwacht:* engine Automatisch gebruikt het verwijderprogramma van Office zelf. Engine "alleen OffScrub" verwijdert niets en meldt het.
 - [ ] **D12 Outlook-profiel.** Controleer bij D1 en D4 of het bestaande Outlook-profiel, handtekeningen en sjablonen er nog zijn.
 - [ ] **D13 Office 2003 of 2007**, alleen als klanten dat nog hebben.
+- [ ] **D14 Verwijderprogramma van Office zelf.** Pakket zonder OffScrub, op machines met Office 2010, 2013 en 2016 MSI, met Nederlands taalpakket en Visio of Project. *Verwacht:* alles stil weg, ook de taalpakketten, zonder venster en zonder herstart midden in het proces. **Dit is de route die u zonder OffScrub-scripts altijd gebruikt: test hem als eerste.**
+- [ ] **D15 Office 2013 Click-to-Run** zonder OffScrub. *Verwacht:* stil verwijderd. Blijft het staan, dan meldt het dashboard dat en is er niets anders aangeraakt.
+- [ ] **D16 Beschadigde Office.** Verwijder vooraf de map `OFFICE16` van een Office 2016 MSI. *Verwacht:* het verwijderprogramma van Office lukt of mislukt, maar de machine eindigt altijd met een werkende Office. Een restant geeft status Aandacht. Hernoem op een andere machine vooraf `Office Setup Controller`. *Verwacht:* er wordt niets aangeraakt en het dashboard zegt dat het eigen verwijderprogramma ontbreekt (tenzij OffScrub in het pakket zit).
 
 ## E. Als het misgaat
 
@@ -90,7 +93,7 @@ Controleer na elk scenario: Word start en activeert, de talen kloppen, het dashb
 
 - [ ] **H1 Voortgang** met minstens tien machines. *Verwacht:* aantallen kloppen, filteren werkt, de tijdlijn klopt met `migration.log`.
 - [ ] **H2 Export.** *Verwacht:* de CSV opent goed in een Nederlandstalige Excel, het klantrapport is af te drukken.
-- [ ] **H3 Get Help verversen.** Klik bij Pakketten op Verversen, voer beide scripts opnieuw uit. *Verwacht:* machines die nog niet begonnen waren gebruiken het nieuwe pakket, machines die bezig waren maken het oude af.
+- [ ] **H3 Pakket verversen.** Klik bij Pakketten op Verversen, voer beide scripts opnieuw uit. *Verwacht:* machines die nog niet begonnen waren gebruiken het nieuwe pakket, machines die bezig waren maken het oude af.
 - [ ] **H4 Opruimen.** `.\Remove-YSOfficeGpo.ps1`. *Verwacht:* GPO en koppelingen weg.
 
 ## Wat al getest is
@@ -102,5 +105,6 @@ Controleer na elk scenario: Word start en activeert, de talen kloppen, het dashb
 | Clientscript | Alle fasen op een nagebootste machine, onder Windows PowerShell 5.1 en PowerShell 7: elke exitcode, stroomuitval bij elke opdracht, share weg, beschadigde bron, ontbrekend VBScript, gemengde installaties |
 | Vertrouwensketen | De echte opdracht uit de GPO, op een echte Windows-server in de pipeline: rechten op de map, controlegetallen, weigeren bij wijzigingen |
 | Rechten op de share | De echte NTFS-rechten op een map in de pipeline, zonder domein |
-| GPO-scripts | Met nagebootste cmdlets. **De import zelf is nooit uitgevoerd** |
+| GPO-scripts | Met nagebootste cmdlets. De indeling van de back-up is vergeleken met echte back-ups van Microsoft. **De import zelf is nooit uitgevoerd** |
+| Downloads van Microsoft | De echte Office Deployment Tool en Get Help worden in de pipeline opgehaald en op handtekening gecontroleerd. Ze worden daar nooit uitgevoerd |
 | MSI | Installeren, bijwerken, starten en verwijderen in de pipeline |

@@ -39,7 +39,7 @@ Stelt een compleet migratiepakket samen: oude Office-versies verwijderen van dom
 | Machines bij de klant | Windows PowerShell 5.1, lid van het domein, 10 GB vrije schijfruimte |
 | Beheer | Module GroupPolicy (GPMC) voor de GPO, een Windows-fileserver voor de share |
 
-De OffScrub-scripts van Microsoft zitten er niet bij, omdat de officiële bron is verdwenen. U kunt uw eigen kopie toevoegen of Get Help gebruiken. Zie [KEUZES.md](KEUZES.md#offscrub).
+De OffScrub-scripts van Microsoft zitten er niet bij, omdat de officiële bron is verdwenen. Zonder die scripts gebruikt de client het verwijderprogramma van Office zelf. Hebt u nog een eigen kopie, dan kunt u die toevoegen. Zie [KEUZES.md](KEUZES.md#offscrub).
 
 ## Documentatie
 

@@ -31,7 +31,7 @@ Een machine die is begonnen met verwijderen en daarna vier uur niets laat horen,
 | Wat | Waar |
 |---|---|
 | Logbestand | `C:\ProgramData\YellowSpring\OfficeMigrator\logs\migration.log` |
-| Logbestanden van OffScrub | dezelfde map |
+| Logbestanden van OffScrub en van het verwijderprogramma van Office | dezelfde map |
 | Logbestanden van Office | `C:\Windows\Temp`, beginnend met de computernaam |
 | Voortgang | `C:\ProgramData\YellowSpring\OfficeMigrator\state\state.json` |
 | Lokale taak | Taakplanner, map YellowSpring, taak OfficeMigrator |
@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File "\\server\share\client\Start-YSMigratio
 gpupdate /target:computer
 ```
 
-**Get Help verversen.** Get Help stopt 90 dagen na de aanmaakdatum. De app toont bij Pakketten hoeveel dagen er nog zijn. Klik op Verversen en voer daarna **beide** scripts opnieuw uit: door de nieuwe bestanden veranderen de controlegetallen, dus ook de GPO. Doet u alleen de share, dan weigeren machines te starten. Machines die al bezig waren, maken het oude pakket af.
+**Een pakket verversen.** Bij Pakketten haalt Verversen nieuwe versies van Get Help en de Office Deployment Tool op. Heeft Get Help een vervaldatum, dan ziet u daar hoeveel dagen er nog zijn. De versie van eind 2026 heeft er geen. Voer daarna **beide** scripts opnieuw uit: door de nieuwe bestanden veranderen de controlegetallen, dus ook de GPO. Doet u alleen de share, dan weigeren machines te starten. Machines die al bezig waren, maken het oude pakket af.
 
 **Iets anders wijzigen aan een uitgerold pakket.** Pas nooit een bestand op de share aan; machines weigeren dan. Open het profiel, genereer een nieuw pakket en voer beide scripts uit.
 
@@ -104,6 +104,8 @@ De generator en de meeste scripttests draaien op elk systeem. De app, de MSI en 
 **Een versie uitbrengen.** Zet een tag als `v1.2.0`. De pipeline test, bouwt en maakt een GitHub Release met de MSI en de SHA256.
 
 **Code signing van de app en de MSI.** Maak in GitHub twee secrets: `SIGNING_CERTIFICATE` (het PFX-bestand in Base64) en `SIGNING_PASSWORD`. Ontbreken ze, dan slaat de pipeline het ondertekenen over.
+
+**Downloads van Microsoft.** De workflow `microsoft-downloads.yml` haalt elke maandag de Office Deployment Tool en Get Help op met de code van de app, en controleert de handtekening en het gedrag. Wordt hij rood, dan heeft Microsoft iets veranderd: lees de melding en werk `BRONNEN.md` en `KEUZES.md` bij. GitHub draait zo'n schema alleen op de standaardtak, en stopt ermee als er 60 dagen niets in de repository verandert.
 
 **Naam of huisstijl wijzigen.** Productnaam, bedrijf en slogan staan alleen in `Directory.Build.props`. Een logo zet u neer als `assets/logo.png`; ontbreekt dat, dan gebruikt de app het woordmerk als tekst. De kleuren staan in `src/YS.OfficeMigrator.App/Ui/Theme.xaml`, `src/YS.OfficeMigrator.Core/Generators/Templates/style.css`, `src/YS.OfficeMigrator.Core/Reporting/StatePresentation.cs` en `Show-YSDialog.ps1`.
 
