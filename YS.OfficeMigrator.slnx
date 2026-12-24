@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/YS.OfficeMigrator.App/YS.OfficeMigrator.App.csproj" />
+    <Project Path="src/YS.OfficeMigrator.Core/YS.OfficeMigrator.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/YS.OfficeMigrator.Core.Tests/YS.OfficeMigrator.Core.Tests.csproj" />
+  </Folder>
+</Solution>

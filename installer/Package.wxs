@@ -8,8 +8,9 @@
     <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeError)" Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="AppIcon" SourceFile="..\src\YS.OfficeMigrator.App\Assets\app.ico" />
-    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <!-- ICE50: the id of the icon of an advertised shortcut must share the extension of its target. -->
+    <Icon Id="AppIcon.exe" SourceFile="..\src\YS.OfficeMigrator.App\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.exe" />
 
     <!-- Windows 10 1607 (build 14393) is the lowest version .NET 10 supports. -->
     <Property Id="WINBUILD">
@@ -58,7 +59,7 @@
     <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="*">
       <File Id="AppExe" Source="$(var.PublishDir)YS.OfficeMigrator.exe" KeyPath="yes">
         <Shortcut Id="AppShortcut" Name="$(var.ProductName)" Description="!(loc.ShortcutDescription)"
-                  Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" Advertise="yes" />
+                  Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.exe" Advertise="yes" />
       </File>
       <RegistryValue Root="HKLM" Key="SOFTWARE\$(var.Company)\$(var.ProductName)" Name="InstallPath"
                      Type="string" Value="[INSTALLFOLDER]" />
