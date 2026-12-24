@@ -50,6 +50,19 @@ public sealed class ReportingTests : IDisposable
         Assert.Equal("Hash klopt niet", refused.Message);
     }
 
+    [Theory]
+    [InlineData("running", true, 5, MachineState.Critical)]
+    [InlineData("waiting", true, 5, MachineState.Critical)]
+    [InlineData("running", true, 3, MachineState.Running)]
+    [InlineData("running", false, 50, MachineState.Running)]
+    [InlineData("completed", true, 50, MachineState.Completed)]
+    public void Machine_that_falls_silent_after_removal_turns_red(string state, bool removalStarted, int hours, MachineState expected)
+    {
+        var now = new DateTime(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+        Write("PC-01.json", $$"""{"schemaVersion":1,"computer":"PC-01","state":"{{state}}","removalStarted":{{(removalStarted ? "true" : "false")}},"updatedUtc":"{{now.AddHours(-hours):s}}Z"}""");
+        Assert.Equal(expected, new StatusReader { UtcNow = () => now }.Read(_folder).Machines.Single().State);
+    }
+
     [Fact]
     public void Changed_file_is_read_again()
     {

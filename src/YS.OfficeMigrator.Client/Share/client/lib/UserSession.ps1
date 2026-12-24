@@ -131,8 +131,11 @@ function Set-YSUserFolderRight {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Only touches the private folder for messages.')]
     param([Parameter(Mandatory)] [string] $Folder)
     # SYSTEM and Administrators full control, Users read only.
-    $result = Invoke-YSProcess -FilePath (Get-YSSystemTool 'icacls.exe') -Arguments ('"{0}" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX /q' -f $Folder) -TimeoutMinutes 1
-    if ($result.ExitCode -ne 0) { throw 'De rechten op de map voor meldingen zijn niet in te stellen.' }
+    # The reset marks everything that came from the parent as inherited, so the second command really removes it.
+    foreach ($arguments in '/reset /q', '/inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX /q') {
+        $result = Invoke-YSProcess -FilePath (Get-YSSystemTool 'icacls.exe') -Arguments ('"{0}" {1}' -f $Folder, $arguments) -TimeoutMinutes 1
+        if ($result.ExitCode -ne 0) { throw 'De rechten op de map voor meldingen zijn niet in te stellen.' }
+    }
 }
 
 function Write-YSDialogData {

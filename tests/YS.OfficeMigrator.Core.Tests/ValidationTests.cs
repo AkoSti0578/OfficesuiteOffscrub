@@ -198,4 +198,15 @@ public class ValidationTests
         var o = new UserOptions { WindowStart = new(22, 0), WindowEnd = new(5, 0) };
         Assert.Equal(TimeSpan.FromHours(7), ProfileValidator.WindowLength(o));
     }
+
+    [Fact]
+    public void Missing_offscrub_scripts_block_generating_unless_get_help_does_the_work()
+    {
+        var profile = Sample.Valid();
+        var issue = ProfileValidator.Validate(profile, Sample.Now, offScrubAvailable: false).Single(i => i.Code == "removal.offscrub.missing");
+        Assert.Equal(IssueSeverity.Error, issue.Severity);
+
+        issue.Fix!.Apply(profile);
+        Assert.DoesNotContain(ProfileValidator.Validate(profile, Sample.Now, offScrubAvailable: false), i => i.Severity == IssueSeverity.Error);
+    }
 }

@@ -11,7 +11,7 @@ public enum MachineState
     Completed,
     /// <summary>Inventory only: reported, nothing changed.</summary>
     Inventoried,
-    /// <summary>Skipped on purpose; nothing changed on the machine.</summary>
+    /// <summary>Needs a decision. The user has a working Office: nothing was removed, or the new version is already there.</summary>
     Attention,
     /// <summary>Gave up before anything was removed.</summary>
     Failed,
@@ -98,6 +98,20 @@ public sealed record MachineStatus
     /// <summary>Set by the reader when the file itself looks wrong, for example written by another account.</summary>
     [JsonIgnore]
     public string? FileWarning { get; init; }
+
+    /// <summary>
+    /// Installing takes an hour or two. A machine that began removing and has been silent for longer may have no Office,
+    /// and cannot report that itself when it is switched off or off the network.
+    /// </summary>
+    public static readonly TimeSpan SilenceAfterRemoval = TimeSpan.FromHours(4);
+
+    public MachineStatus AsSeenAt(DateTime nowUtc) =>
+        RemovalStarted && State is MachineState.Running or MachineState.Waiting && nowUtc - UpdatedUtc > SilenceAfterRemoval
+            ? this with { State = MachineState.Critical, SilentSinceRemoval = true }
+            : this;
+
+    [JsonIgnore]
+    public bool SilentSinceRemoval { get; init; }
 
     public bool IsStale(DateTime nowUtc) =>
         (State is MachineState.Running or MachineState.Waiting or MachineState.Critical) && nowUtc - UpdatedUtc > TimeSpan.FromDays(2);

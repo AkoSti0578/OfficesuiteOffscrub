@@ -60,7 +60,8 @@
     { "id": "OneNote", "name": "OneNote", "exe": "ONENOTE.EXE" },
     { "id": "Access", "name": "Access", "exe": "MSACCESS.EXE" },
     { "id": "Publisher", "name": "Publisher (vervallen sinds oktober 2026)", "exe": null },
-    { "id": "Groove", "name": "OneDrive", "exe": null },
+    { "id": "OneDrive", "name": "OneDrive", "exe": null },
+    { "id": "Groove", "name": "Oude OneDrive-synchronisatie (Groove)", "exe": null },
     { "id": "Lync", "name": "Skype for Business", "exe": null },
     { "id": "Teams", "name": "Teams", "exe": null }
   ],

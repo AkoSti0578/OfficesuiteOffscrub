@@ -86,7 +86,7 @@ public static class ProfileSummary
         List<SummaryLine> lines = [new("Aanpak", Behaviour(o))];
         if (o.Behaviour == UserBehaviour.Notify)
         {
-            lines.Add(new("Uitstellen", o.MaxDeferrals == 0 ? "Niet mogelijk" : $"{o.MaxDeferrals} keer, {o.DeferralHours} uur per keer"));
+            lines.Add(new("Uitstellen", o.MaxDeferrals == 0 ? "Niet mogelijk" : $"{o.MaxDeferrals} keer, telkens {o.DeferralHours} uur"));
         }
 
         lines.Add(new("Uiterste datum", o.Deadline is { } d ? d.ToString("dddd d MMMM yyyy 'om' HH:mm", Dutch) : "Geen"));

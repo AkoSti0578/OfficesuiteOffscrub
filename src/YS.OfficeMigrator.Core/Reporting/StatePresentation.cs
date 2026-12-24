@@ -11,8 +11,8 @@ public static class StatePresentation
         new(MachineState.Completed, "Klaar", "Microsoft 365 staat er goed op", "#1E8A5A"),
         new(MachineState.Running, "Bezig", "De migratie loopt", "#6F2C91"),
         new(MachineState.Waiting, "Wacht", "Op de gebruiker, het netwerk of een nieuwe poging", "#B884D2"),
-        new(MachineState.Inventoried, "Geïnventariseerd", "Alleen gerapporteerd, niets veranderd", "#6B6B6B"),
-        new(MachineState.Attention, "Aandacht", "Overgeslagen, niets veranderd", "#D9A400"),
+        new(MachineState.Inventoried, "Inventaris", "Alleen gerapporteerd, niets veranderd", "#6B6B6B"),
+        new(MachineState.Attention, "Aandacht", "Vraagt om een beslissing; de gebruiker heeft Office", "#D9A400"),
         new(MachineState.Failed, "Mislukt", "Gestopt voordat er iets verwijderd is", "#D4601A"),
         new(MachineState.Critical, "Kritiek", "Oude Office is weg en Microsoft 365 staat er nog niet op", "#A3182B"),
     ];

@@ -218,7 +218,8 @@ public sealed class PackageBuilder(
 
             progress.Report(new BuildProgress("Scripts ondertekenen"));
             // The OffScrub scripts stay exactly as Microsoft published them.
-            var scripts = Directory.EnumerateFiles(layout.Root, "*.ps1", SearchOption.AllDirectories).ToList();
+            var scripts = Directory.EnumerateFiles(layout.Root, "*", SearchOption.AllDirectories)
+                .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".ps1" or ".psm1").ToList();
             await signer.SignAsync(scripts, profile.Deployment.SigningThumbprint.Trim(), cancel).ConfigureAwait(false);
         }
 

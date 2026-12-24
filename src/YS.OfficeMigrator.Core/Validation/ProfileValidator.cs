@@ -19,12 +19,13 @@ public static partial class ProfileValidator
     [GeneratedRegex(@"^[A-Za-z0-9+/=_\-\.]+$")]
     private static partial Regex TenantKeyPattern();
 
-    public static IReadOnlyList<ValidationIssue> Validate(MigrationProfile profile, DateTime now)
+    /// <param name="offScrubAvailable">False when the scripts are neither part of the app nor added by the engineer.</param>
+    public static IReadOnlyList<ValidationIssue> Validate(MigrationProfile profile, DateTime now, bool offScrubAvailable = true)
     {
         List<ValidationIssue> issues =
         [
             .. Project(profile),
-            .. Removal(profile),
+            .. Removal(profile, offScrubAvailable),
             .. Combinations(profile),
             .. Install(profile),
             .. User(profile, now),
@@ -130,7 +131,7 @@ public static partial class ProfileValidator
         p.Project.LogPath = $@"\\{server}\{share.TrimEnd('$')}Log$";
     }
 
-    private static IEnumerable<ValidationIssue> Removal(MigrationProfile p)
+    private static IEnumerable<ValidationIssue> Removal(MigrationProfile p, bool offScrubAvailable)
     {
         const WizardStep step = WizardStep.Removal;
         var o = p.Removal;
@@ -170,6 +171,18 @@ public static partial class ProfileValidator
                 "Microsoft 365 installeren staat uit. De client verwijdert Office dan zonder te controleren of er een " +
                 "nieuwe versie klaarstaat. Kies dit alleen als Office op een andere manier wordt geïnstalleerd.",
                 new QuickFix("Installeren aanzetten", x => x.Install.Enabled = true));
+        }
+
+        if (o.Engine != RemovalEngine.GetHelp && !offScrubAvailable)
+        {
+            yield return Error("removal.offscrub.missing", step, "De OffScrub-scripts ontbreken nog",
+                "Voeg in deze stap de map met de scripts van Microsoft toe, of kies Get Help als engine. Get Help kent Office 2003 " +
+                "niet en kan geen losse producten behouden.",
+                new QuickFix("Get Help als engine kiezen", x =>
+                {
+                    x.Removal.Engine = RemovalEngine.GetHelp;
+                    x.Removal.Releases.Set(ReleaseKeys.Msi2003, false);
+                }));
         }
 
         if (o.Engine == RemovalEngine.GetHelp && o.Releases.Contains(ReleaseKeys.Msi2003))

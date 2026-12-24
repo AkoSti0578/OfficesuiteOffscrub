@@ -20,6 +20,8 @@ public sealed class StatusReader
     /// <summary>Returns a warning when the account that wrote the file is not the computer it is about.</summary>
     public Func<string, string, string?>? OwnerCheck { get; init; }
 
+    public Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
+
     public StatusSnapshot Read(string folder, CancellationToken cancel = default)
     {
         if (!Directory.Exists(folder))
@@ -57,8 +59,9 @@ public sealed class StatusReader
             }
         }
 
-        return new StatusSnapshot([.. machines.Values.OrderBy(m => m.Computer, StringComparer.OrdinalIgnoreCase)],
-            [.. problems.Order(StringComparer.OrdinalIgnoreCase)], DateTime.UtcNow);
+        var now = UtcNow();
+        return new StatusSnapshot([.. machines.Values.Select(m => m.AsSeenAt(now)).OrderBy(m => m.Computer, StringComparer.OrdinalIgnoreCase)],
+            [.. problems.Order(StringComparer.OrdinalIgnoreCase)], now);
     }
 
     private static bool IsStart(FileInfo file) => file.Name.EndsWith(StartSuffix, StringComparison.OrdinalIgnoreCase);
