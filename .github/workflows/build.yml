@@ -69,7 +69,8 @@ jobs:
           if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') { $version = $Matches[1] }
           elseif ($env:GITHUB_REF -like 'refs/tags/*') { throw "Tag '$env:GITHUB_REF_NAME' is not a valid version (expected: v1.2.3)." }
           else { $version = "0.1.$env:GITHUB_RUN_NUMBER" }
-          "VERSION=$version" >> $env:GITHUB_ENV
+          # Not "VERSION": MSBuild would read that as a property of every project.
+          "MSI_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Unit tests of the generator
         run: dotnet test tests/YS.OfficeMigrator.Core.Tests -c Release
@@ -78,26 +79,26 @@ jobs:
         run: dotnet test tests/YS.OfficeMigrator.App.Tests -c Release
 
       - name: Publish app
-        run: dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=${{ env.VERSION }} -o publish
+        run: dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=${{ env.MSI_VERSION }} -o publish
 
       - name: Sign app
         if: env.SIGN == 'true'
         shell: pwsh
         env:
-          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
-          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: ./installer/Sign-Files.ps1 -Path publish/YS.OfficeMigrator*.exe, publish/YS.OfficeMigrator*.dll -CertificateBase64 $env:CERTIFICATE -CertificatePassword $env:PASSWORD
+          SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./installer/Sign-Files.ps1 -Path publish/YS.OfficeMigrator*.exe, publish/YS.OfficeMigrator*.dll
 
       - name: Build MSI
-        run: dotnet build installer -c Release -p:VersionPrefix=${{ env.VERSION }} -p:PublishDir=${{ github.workspace }}\publish\ -o artifacts
+        run: dotnet build installer -c Release -p:VersionPrefix=${{ env.MSI_VERSION }} -p:PublishDir=${{ github.workspace }}\publish\ -o artifacts
 
       - name: Sign MSI
         if: env.SIGN == 'true'
         shell: pwsh
         env:
-          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
-          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: ./installer/Sign-Files.ps1 -Path (Get-ChildItem artifacts -Recurse -Filter *.msi).FullName -CertificateBase64 $env:CERTIFICATE -CertificatePassword $env:PASSWORD
+          SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./installer/Sign-Files.ps1 -Path (Get-ChildItem artifacts -Recurse -Filter *.msi).FullName
 
       - name: Build an older MSI for the upgrade test
         run: dotnet build installer -c Release -p:VersionPrefix=0.0.1 -p:PublishDir=${{ github.workspace }}\publish\ -o ${{ runner.temp }}\older

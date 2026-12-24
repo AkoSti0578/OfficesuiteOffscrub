@@ -39,12 +39,16 @@ Describe 'Signing' -Skip:$skip {
     }
 
     It 'signs a program with a PFX from a secret' {
-        $program = Join-Path $TestDrive 'app.exe'
-        Copy-Item (Join-Path $env:SystemRoot 'System32\where.exe') $program
-        $password = [guid]::NewGuid().ToString()
-        $pfx = [Convert]::ToBase64String($certificate.Export('Pfx', $password))
-        & (Join-Path $root 'installer/Sign-Files.ps1') -Path $program -CertificateBase64 $pfx -CertificatePassword $password -TimestampServer ''
-        (Get-AuthenticodeSignature -LiteralPath $program).SignerCertificate.Thumbprint | Should -Be $certificate.Thumbprint
-        { & (Join-Path $root 'installer/Sign-Files.ps1') -Path (Join-Path $TestDrive 'niets*.exe') -CertificateBase64 $pfx -CertificatePassword $password } | Should -Throw
+        # A library of our own: files of Windows itself are signed through a catalog, which would win.
+        $program = Join-Path $TestDrive 'app.dll'
+        Add-Type -TypeDefinition 'public class YSSigned { }' -OutputAssembly $program
+        try {
+            $env:SIGNING_PASSWORD = [guid]::NewGuid().ToString()
+            $env:SIGNING_CERTIFICATE = [Convert]::ToBase64String($certificate.Export('Pfx', $env:SIGNING_PASSWORD))
+            & (Join-Path $root 'installer/Sign-Files.ps1') -Path $program -TimestampServer ''
+            (Get-AuthenticodeSignature -LiteralPath $program).SignerCertificate.Thumbprint | Should -Be $certificate.Thumbprint
+            { & (Join-Path $root 'installer/Sign-Files.ps1') -Path (Join-Path $TestDrive 'niets*.dll') } | Should -Throw
+        }
+        finally { Remove-Item Env:SIGNING_PASSWORD, Env:SIGNING_CERTIFICATE }
     }
 }
