@@ -124,7 +124,7 @@ function New-TestPackage {
     <#
         Writes a complete package to a "share" and prepares the local copy the way the bootstrap does.
     #>
-    param([Parameter(Mandatory)] [string] $Folder, [hashtable] $Settings = (New-TestSettings), [string] $InstallXml = '')
+    param([Parameter(Mandatory)] [string] $Folder, [hashtable] $Settings = (New-TestSettings), [string] $InstallXml = '', [string] $InstallFile = '')
     $share = Join-Path $Folder 'share'
     $log = Join-Path $Folder 'log'
     $root = Join-Path $Folder 'local/YellowSpring/OfficeMigrator'
@@ -141,6 +141,7 @@ function New-TestPackage {
         'ODT/install.xml' = '<Configuration><Add OfficeClientEdition="64" Channel="MonthlyEnterprise" AllowCdnFallback="TRUE"><Product ID="O365ProPlusRetail"><Language ID="nl-nl" /><ExcludeApp ID="Groove" /><ExcludeApp ID="Lync" /><ExcludeApp ID="Publisher" /></Product></Add><Property Name="FORCEAPPSHUTDOWN" Value="TRUE" /><Updates Enabled="TRUE" Channel="MonthlyEnterprise" /><Display Level="None" AcceptEULA="TRUE" /></Configuration>'
         'settings.json' = ($Settings | ConvertTo-Json -Depth 8)
     }
+    if ($InstallFile) { $files['ODT/install.xml'] = [IO.File]::ReadAllText($InstallFile) }
     if ($InstallXml) { $files['ODT/install.xml'] = $files['ODT/install.xml'].Replace('</Configuration>', "$InstallXml</Configuration>") }
     if ($Settings.install.architecture -eq 32) { $files['ODT/install.xml'] = $files['ODT/install.xml'].Replace('"64"', '"32"') }
     foreach ($name in $files.Keys) {

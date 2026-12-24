@@ -176,7 +176,7 @@ public sealed partial class OffScrubLibrary : ObservableObject
         IsReady = shipped || IsImported;
         Text = shipped ? "De OffScrub-scripts van Microsoft zitten ongewijzigd in deze app."
             : IsImported ? "De app gebruikt de scripts die u zelf hebt toegevoegd. Deze app kan niet controleren of ze ongewijzigd zijn; vergelijk ze met een bron die u vertrouwt."
-            : "De OffScrub-scripts zitten niet in deze app. Zonder scripts gebruikt de client het verwijderprogramma van Office zelf. Hebt u de scripts van Microsoft, voeg dan de map toe.";
+            : "De OffScrub-scripts zitten niet in deze app. Hebt u de map met scripts van Microsoft nog, voeg hem dan hier toe.";
     }
 }
 

@@ -765,6 +765,35 @@ Describe 'Client' {
         }
     }
 
+    Context 'Files made by the app' {
+        # The reference files are exactly what the generator writes; its own tests guard that.
+        BeforeAll {
+            $script:golden = Join-Path (Split-Path $PSScriptRoot -Parent) 'YS.OfficeMigrator.Core.Tests/Golden'
+            $script:generated = [IO.File]::ReadAllText((Join-Path $script:golden 'settings.golden.json')) | ConvertFrom-Json
+            function Get-KeyPath($Value, [string] $Path = '') {
+                if ($Value -is [Management.Automation.PSCustomObject]) { foreach ($p in $Value.PSObject.Properties) { "$Path.$($p.Name)"; Get-KeyPath $p.Value "$Path.$($p.Name)" } }
+                elseif ($Value -is [object[]] -and $Value.Count -gt 0) { Get-KeyPath $Value[0] "$Path[]" }
+            }
+        }
+
+        It 'has the same settings as the packages in these tests' {
+            $used = New-TestSettings | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            # The name and version of the app are only there for people.
+            $made = @(Get-KeyPath $script:generated | Where-Object { $_ -notlike '.generator*' } | Sort-Object)
+            $made | Should -Be @(Get-KeyPath $used | Sort-Object)
+        }
+
+        It 'is enough for a complete migration' {
+            $settings = @{}
+            foreach ($part in $script:generated.PSObject.Properties) { $settings[$part.Name] = $part.Value }
+            $null = New-TestMachine -Msi (@(New-Office2010) + @(New-Visio2016))
+            $state = Invoke-ClientUntilDone (New-TestPackage -Folder $dir/a -Settings $settings -InstallFile (Join-Path $script:golden 'odt-install-default.golden.xml'))
+            $state.status | Should -Be 'completed'
+            @($Machine.Msi).Count | Should -Be 0
+            $Machine.ClickToRun[0].ProductIds | Should -Be 'O365ProPlusRetail', 'VisioProRetail'
+        }
+    }
+
     Context 'Dry-run' {
         It 'walks through all nine phases and changes nothing' {
             $null = New-TestMachine -Msi (@(New-Office2010) + @(New-Visio2016)) -ClickToRun (New-ClickToRun -ProductIds 'O365HomePremRetail') -With @{ Users = @($user); Apps = @('winword') }

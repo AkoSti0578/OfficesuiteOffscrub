@@ -8,6 +8,7 @@ Windows-app (WPF, .NET 10) die een pakket maakt om via GPO en share oude Office 
 - **Er wordt nooit Office verwijderd voordat de nieuwe bron lokaal klaarstaat en gecontroleerd is.** `lib/Removal.ps1` eist daarvoor een vergunning uit `lib/Source.ps1`. Omzeil die niet en laat de tests in de context "Removal never starts before the new Office is ready" staan.
 - Na `removalStarted` stopt de client nooit voordat er Office op staat.
 - Vertrouw niet op geheugen voor switches, codes, GUID's en registerpaden. Zoek het op en noteer de bron in `docs/BRONNEN.md`, met ✔ of ◐. Een ◐-gegeven mag nooit de enige bewaker zijn.
+- Naam of vorm van iets in `settings.json` gewijzigd? Pas `SettingsGenerator`, het referentiebestand, `New-TestSettings` en de client samen aan; een contracttest bewaakt dat.
 - Claim niets wat niet getest is. Wat een domein of echte Office nodig heeft, komt in `docs/LABTEST.md`.
 - Keuzes die de engineer moet kennen, komen in `docs/KEUZES.md`.
 - UI, rapporten, meldingen en documentatie in het Nederlands; code, identifiers, commentaar en commits in het Engels.
@@ -40,4 +41,4 @@ pwsh tests/Invoke-ScriptTests.ps1
 
 ## Pipeline
 
-Elke push: scripts testen (5.1 en 7), analyzer, app testen, MSI bouwen, installeren, bijwerken, starten en verwijderen. Tag `v1.2.3` maakt een release. WiX blijft op 5.x (zie `docs/README.md`).
+Elke push: scripts testen (5.1 en 7), analyzer, app testen, een gegenereerd pakket proefdraaien met `-DryRun`, MSI bouwen, installeren, bijwerken, starten en verwijderen. `microsoft-downloads.yml` controleert wekelijks of de ODT en Get Help nog zijn wat `docs/BRONNEN.md` zegt. Tag `v1.2.3` maakt een release. WiX blijft op 5.x (zie `docs/README.md`).

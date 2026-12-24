@@ -103,6 +103,7 @@ Controleer na elk scenario: Word start en activeert, de talen kloppen, het dashb
 | Generatoren, validatie, import en export | Unittests met vaste referentiebestanden, op Windows |
 | De app zelf | Tests die alle pagina's openen, alle knoppen in de wizard doorlopen en een pakket genereren met nagebootste downloads, op Windows |
 | Clientscript | Alle fasen op een nagebootste machine, onder Windows PowerShell 5.1 en PowerShell 7: elke exitcode, stroomuitval bij elke opdracht, share weg, beschadigde bron, ontbrekend VBScript, gemengde installaties |
+| App en client samen | Een pakket van de app draait met `-DryRun` door alle negen fasen, in Windows PowerShell op Windows. Dezelfde instellingen doorlopen een complete migratie op een nagebootste machine |
 | Vertrouwensketen | De echte opdracht uit de GPO, op een echte Windows-server in de pipeline: rechten op de map, controlegetallen, weigeren bij wijzigingen |
 | Rechten op de share | De echte NTFS-rechten op een map in de pipeline, zonder domein |
 | GPO-scripts | Met nagebootste cmdlets. De indeling van de back-up is vergeleken met echte back-ups van Microsoft. **De import zelf is nooit uitgevoerd** |
