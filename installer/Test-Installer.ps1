@@ -48,7 +48,7 @@ Assert-That ([version] $entry[0].DisplayVersion -gt [version] $older[0].DisplayV
 Assert-That ($entry[0].Publisher -eq $Company) 'the publisher is filled in'
 Assert-That (Test-Path -LiteralPath $exe) 'the program is in Program Files'
 Assert-That (Test-Path -LiteralPath $shortcut) 'the start menu has a shortcut'
-foreach ($file in 'Payload\Share\bootstrap.ps1', 'Payload\Share\client\catalog.json', 'Payload\Gpo\Deploy-YSOfficeGpo.ps1', 'Payload\Setup\New-YSOfficeShare.ps1', 'Tools\Sign-Scripts.ps1') {
+foreach ($file in 'Payload\Share\bootstrap.ps1', 'Payload\Share\client\catalog.json', 'Payload\Gpo\Deploy-YSOfficeGpo.ps1', 'Payload\Setup\New-YSOfficeShare.ps1', 'Tools\Sign-Scripts.ps1', 'Licenties\Microsoft.NETCore.App.Runtime.win-x64.txt') {
     Assert-That (Test-Path -LiteralPath (Join-Path $folder $file)) "$file travels with the program"
 }
 

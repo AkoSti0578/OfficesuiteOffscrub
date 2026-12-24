@@ -16,9 +16,17 @@ namespace YS.OfficeMigrator.App;
 /// </summary>
 public partial class App : Application
 {
+    /// <summary>The tests need the resources of the application, but not its window.</summary>
+    internal bool OpensWindow { get; init; } = true;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (!OpensWindow)
+        {
+            return;
+        }
+
         DispatcherUnhandledException += OnUnhandledException;
         UseDutch();
         var main = new MainViewModel(CreateServices());

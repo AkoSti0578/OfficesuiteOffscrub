@@ -12,7 +12,7 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" GeneratePathProperty="true" />
     <ProjectReference Include="..\YS.OfficeMigrator.Core\YS.OfficeMigrator.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -29,4 +29,17 @@
     <Content Include="..\YS.OfficeMigrator.Client\**\*" Exclude="..\YS.OfficeMigrator.Client\**\*.md"
              Link="Payload\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- The MSI redistributes .NET and the MVVM toolkit; their licences ask to travel along. -->
+  <Target Name="CopyLicences" AfterTargets="Publish">
+    <ItemGroup>
+      <ResolvedRuntimePack Remove="@(ResolvedRuntimePack)" Condition="'%(FrameworkName)' == 'Microsoft.AspNetCore.App'" />
+      <_Licence Include="@(ResolvedRuntimePack->'%(PackageDirectory)/LICENSE.TXT')" As="%(Identity).txt" />
+      <_Licence Include="@(ResolvedRuntimePack->'%(PackageDirectory)/LICENSE')" As="%(Identity).txt" />
+      <_Licence Include="@(ResolvedRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" As="%(Identity).derden.txt" />
+      <_Licence Include="$(PkgCommunityToolkit_Mvvm)/License.md" As="CommunityToolkit.Mvvm.txt" />
+      <_Licence Include="$(PkgCommunityToolkit_Mvvm)/ThirdPartyNotices.txt" As="CommunityToolkit.Mvvm.derden.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_Licence)" DestinationFiles="@(_Licence->'$(PublishDir)Licenties/%(As)')" Condition="Exists('%(FullPath)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

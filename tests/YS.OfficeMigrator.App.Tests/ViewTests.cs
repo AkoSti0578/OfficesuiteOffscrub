@@ -25,7 +25,7 @@ public sealed class UiThread : IDisposable
         {
             dispatcher = Dispatcher.CurrentDispatcher;
             App.UseDutch();
-            new App { ShutdownMode = ShutdownMode.OnExplicitShutdown }.InitializeComponent();
+            new App { OpensWindow = false, ShutdownMode = ShutdownMode.OnExplicitShutdown }.InitializeComponent();
             PresentationTraceSources.Refresh();
             PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
             PresentationTraceSources.DataBindingSource.Listeners.Add(_errors);
