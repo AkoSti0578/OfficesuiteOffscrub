@@ -20,7 +20,7 @@
 
     <Feature Id="Main" Title="$(var.ProductName)" Level="1">
       <ComponentGroupRef Id="AppFiles" />
-      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="MainExecutable" />
     </Feature>
 
     <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
@@ -49,14 +49,19 @@
     <StandardDirectory Id="ProgramMenuFolder" />
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
-      <Files Include="$(var.PublishDir)**" />
+      <!-- The executable is declared separately so it can carry an advertised shortcut. -->
+      <Files Include="$(var.PublishDir)**">
+        <Exclude Files="$(var.PublishDir)YS.OfficeMigrator.exe" />
+      </Files>
     </ComponentGroup>
 
-    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="*">
-      <Shortcut Id="AppShortcut" Name="$(var.ProductName)" Description="!(loc.ShortcutDescription)"
-                Target="[INSTALLFOLDER]YS.OfficeMigrator.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+    <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="*">
+      <File Id="AppExe" Source="$(var.PublishDir)YS.OfficeMigrator.exe" KeyPath="yes">
+        <Shortcut Id="AppShortcut" Name="$(var.ProductName)" Description="!(loc.ShortcutDescription)"
+                  Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" Advertise="yes" />
+      </File>
       <RegistryValue Root="HKLM" Key="SOFTWARE\$(var.Company)\$(var.ProductName)" Name="InstallPath"
-                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+                     Type="string" Value="[INSTALLFOLDER]" />
     </Component>
   </Fragment>
 </Wix>
