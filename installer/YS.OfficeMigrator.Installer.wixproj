@@ -1,0 +1,17 @@
+<!-- Pinned to WiX 5.x on purpose: v6 and later fall under the Open Source Maintenance Fee. See docs/KEUZES.md. -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>nl-NL</Cultures>
+    <OutputName>YS-Office-Migrator-$(VersionPrefix)</OutputName>
+    <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\publish\</PublishDir>
+    <DefineConstants>$(DefineConstants);ProductName=$(YsProductName);Company=$(YsCompany);UpgradeCode=$(YsUpgradeCode);ProductVersion=$(VersionPrefix);PublishDir=$(PublishDir)</DefineConstants>
+    <!-- ICE validation needs the MSI service of an interactive Windows host. It stays on in CI. -->
+    <SuppressValidation Condition="'$(OS)' != 'Windows_NT'">true</SuppressValidation>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

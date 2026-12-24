@@ -1,0 +1,6 @@
+<WixLocalization Culture="nl-NL" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="DowngradeError" Value="Er is al een nieuwere versie van [ProductName] geïnstalleerd. Verwijder die eerst als je terug wilt naar deze versie." />
+  <String Id="WindowsTooOld" Value="[ProductName] heeft Windows 10 versie 1607 of hoger nodig." />
+  <String Id="LaunchApp" Value="[ProductName] nu starten" />
+  <String Id="ShortcutDescription" Value="Oude Office-versies verwijderen en Microsoft 365 Apps uitrollen via GPO" />
+</WixLocalization>

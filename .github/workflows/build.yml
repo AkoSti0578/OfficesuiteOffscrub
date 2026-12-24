@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          # Tag v1.2.3 becomes version 1.2.3. MSI versions only support three numeric parts.
+          if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') { $version = $Matches[1] }
+          elseif ($env:GITHUB_REF -like 'refs/tags/*') { throw "Tag '$env:GITHUB_REF_NAME' is geen geldige versie (verwacht: v1.2.3)." }
+          else { $version = "0.1.$env:GITHUB_RUN_NUMBER" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Unit tests
+        run: dotnet test tests/YS.OfficeMigrator.Core.Tests -c Release --logger "trx;LogFileName=core.trx" --results-directory TestResults
+
+      - name: Publish app
+        run: dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=${{ steps.version.outputs.version }} -o publish
+
+      - name: Build MSI
+        run: dotnet build installer -c Release -p:VersionPrefix=${{ steps.version.outputs.version }} -p:PublishDir=${{ github.workspace }}\publish\ -o artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YS-Office-Migrator-msi
+          path: artifacts/**/*.msi
+          if-no-files-found: error

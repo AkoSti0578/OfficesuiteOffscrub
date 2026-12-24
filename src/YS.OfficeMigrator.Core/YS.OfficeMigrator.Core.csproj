@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>YS.OfficeMigrator.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="YsProductName" Value="$(YsProductName)" />
+    <AssemblyMetadata Include="YsCompany" Value="$(YsCompany)" />
+    <AssemblyMetadata Include="YsSlogan" Value="$(YsSlogan)" />
+  </ItemGroup>
+</Project>

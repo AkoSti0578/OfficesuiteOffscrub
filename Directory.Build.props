@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    Branding lives here and only here. The app reads it from assembly metadata, the installer from the
+    MSBuild properties below, and the client scripts from the generated settings.json.
+  -->
+  <PropertyGroup Label="Branding">
+    <YsProductName>YS Office Migrator</YsProductName>
+    <YsCompany>Yellow Spring</YsCompany>
+    <YsSlogan>ICT kan slimmer. Het kan.</YsSlogan>
+    <!-- Never change this once a version has been released: MSI upgrades depend on it. -->
+    <YsUpgradeCode>FBD4B589-09B1-4ADF-8C1C-AFD4A6400841</YsUpgradeCode>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Version">
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">1.0.0</VersionPrefix>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Compiler">
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NeutralLanguage>nl-NL</NeutralLanguage>
+    <SatelliteResourceLanguages>nl;en</SatelliteResourceLanguages>
+    <Product>$(YsProductName)</Product>
+    <Company>$(YsCompany)</Company>
+    <Authors>$(YsCompany)</Authors>
+    <Copyright>© $(YsCompany)</Copyright>
+  </PropertyGroup>
+</Project>
