@@ -155,8 +155,9 @@ function Set-YSOutcome {
 
     switch ($Outcome.type) {
         'next' {
-            $state.phase = $Outcome.phase
+            # The message is about the phase that just ended.
             if ($Outcome.message) { Add-YSTimeline $Outcome.message }
+            $state.phase = $Outcome.phase
             $continue = $true
         }
         'wait' {

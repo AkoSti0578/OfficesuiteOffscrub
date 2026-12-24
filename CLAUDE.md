@@ -35,7 +35,7 @@ pwsh tests/Invoke-ScriptTests.ps1
 ```
 
 - App-tests, MSI en NTFS-rechten draaien alleen op Windows (GitHub Actions).
-- Referentiebestanden bijwerken: `UPDATE_GOLDEN=<volledig pad naar Golden> dotnet test …`, en daarna de diff nalezen.
+- Referentiebestanden bijwerken: `UPDATE_GOLDEN=<volledig pad naar Golden> dotnet test …`, en daarna de diff nalezen. `status.client.json` komt van het clientscript: `UPDATE_STATUS=1` bij `Workflow.Tests.ps1`.
 - Scripts zijn UTF-8 met BOM en CRLF. `python3 tools/Format-Scripts.py` zet de BOM.
 - Windows PowerShell 5.1 is de norm. Bekende verschillen: `$PSScriptRoot` is leeg in standaardwaarden van parameters bij `-File`, en `if` zonder `else` als waarde in een hashtable geeft een fout.
 

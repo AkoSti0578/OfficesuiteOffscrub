@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "computer": "PC-TEST01",
+  "packageId": "0f0e0d0c-0b0a-0908-0706-050403020100",
+  "mode": "production",
+  "state": "Critical",
+  "phase": "Install",
+  "message": "De controle is niet goed. O365ProPlusRetail is niet geïnstalleerd.",
+  "lastError": {
+    "code": "INSTALL",
+    "message": "De controle is niet goed. O365ProPlusRetail is niet geïnstalleerd.",
+    "phase": "Verify"
+  },
+  "updatedUtc": "2027-01-11T10:00:00Z",
+  "startedUtc": "2027-01-11T10:00:00Z",
+  "completedUtc": null,
+  "nextAttemptUtc": "2027-01-11T10:05:00Z",
+  "attempts": 1,
+  "deferralsUsed": 0,
+  "removalStarted": true,
+  "dryRun": false,
+  "os": {
+    "name": "Windows 11 Pro",
+    "build": "22631",
+    "productType": "workstation"
+  },
+  "before": [
+    {
+      "name": "Microsoft Office Professional Plus 2010",
+      "technology": "MSI",
+      "release": "msi-2010",
+      "family": "suite",
+      "productId": "PROPLUS",
+      "version": "14.0.4569.1506",
+      "architecture": "x86",
+      "channel": null,
+      "languages": [
+        "nl-nl"
+      ]
+    }
+  ],
+  "after": [],
+  "addIns32": [],
+  "hasPublisher": false,
+  "timeline": [
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Precheck",
+      "level": "info",
+      "message": "Gestart in modus Productie."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Inventory",
+      "level": "info",
+      "message": "Gevonden: Microsoft Office Professional Plus 2010 (x86)."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Inventory",
+      "level": "info",
+      "message": "Plan: Office 2010 verwijderen, O365ProPlusRetail installeren (x64, nl-nl)."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Stage",
+      "level": "info",
+      "message": "Microsoft 365 versie 16.0.19426.20218 staat klaar en is gecontroleerd."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "User",
+      "level": "info",
+      "message": "Er is niemand aangemeld."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Remove",
+      "level": "info",
+      "message": "Verwijderen van oude Office begint. Vanaf nu maakt deze machine de migratie altijd af."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Remove",
+      "level": "info",
+      "message": "Office 2010 is verwijderd. OffScrub: gelukt."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Install",
+      "level": "info",
+      "message": "Installatie van Microsoft 365: gelukt."
+    },
+    {
+      "utc": "2027-01-11T10:00:00Z",
+      "phase": "Verify",
+      "level": "error",
+      "message": "De controle is niet goed. O365ProPlusRetail is niet geïnstalleerd."
+    }
+  ]
+}

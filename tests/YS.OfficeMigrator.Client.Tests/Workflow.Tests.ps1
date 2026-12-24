@@ -783,6 +783,20 @@ Describe 'Client' {
             $made | Should -Be @(Get-KeyPath $used | Sort-Object)
         }
 
+        It 'gets a status file back that the dashboard can read' {
+            # The tests of the dashboard read this reference. UPDATE_STATUS=1 renews it after a change of the format.
+            $null = New-TestMachine -Msi (New-Office2010) -With @{ BrokenSetup = 99 }
+            $package = New-TestPackage -Folder $dir/a
+            $null = Invoke-ClientRun $package
+            $written = Join-Path $package.Log 'PC-TEST01.json'
+            $reference = Join-Path $script:golden 'status.client.json'
+            if ($env:UPDATE_STATUS) { Copy-Item -LiteralPath $written -Destination $reference -Force }
+            $status = Read-ReportedStatus $package
+            $status.state | Should -Be 'Critical'
+            $expected = [IO.File]::ReadAllText($reference) | ConvertFrom-Json
+            @(Get-KeyPath $status | Sort-Object -Unique) | Should -Be @(Get-KeyPath $expected | Sort-Object -Unique)
+        }
+
         It 'is enough for a complete migration' {
             $settings = @{}
             foreach ($part in $script:generated.PSObject.Properties) { $settings[$part.Name] = $part.Value }

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using YS.OfficeMigrator.Core.Models;
 using YS.OfficeMigrator.Core.Packaging;
 
@@ -16,25 +18,31 @@ public sealed class EndToEndTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public async Task Admin_scripts_find_every_setting_they_use()
+    {
+        var layout = await BuildAsync();
+        foreach (var (script, file) in new[]
+                 {
+                     (Path.Combine(layout.Gpo, "Deploy-YSOfficeGpo.ps1"), layout.GpoSettings),
+                     (Path.Combine(layout.Gpo, "Remove-YSOfficeGpo.ps1"), layout.GpoSettings),
+                     (Path.Combine(layout.Setup, "New-YSOfficeShare.ps1"), layout.ShareSettings),
+                 })
+        {
+            var used = Regex.Matches(await File.ReadAllTextAsync(script, TestContext.Current.CancellationToken), @"\$settings\.(\w+)").Select(m => m.Groups[1].Value).ToHashSet();
+            var written = JsonNode.Parse(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken))!.AsObject().Select(p => p.Key).ToHashSet();
+            Assert.NotEmpty(used);
+            Assert.Empty(used.Except(written));
+        }
+    }
+
+    [Fact]
     public async Task Generated_package_runs_through_all_phases()
     {
-        var tools = new LocalTools(_folder);
-        var builder = new PackageBuilder(new PayloadLibrary(Path.Combine(AppContext.BaseDirectory, "Payload")), tools, tools);
-        var profile = new MigrationProfile();
-        profile.Project.CustomerName = "Jansen & Zoön B.V.";
-        profile.Project.DomainFqdn = "ad.jansen-zoon.nl";
-        // This server answers at once that the share does not exist; an unknown server would take a while.
-        profile.Project.SharePath = $@"\\{Environment.MachineName}\YSBestaatNiet$";
-        profile.Project.LogPath = $@"\\{Environment.MachineName}\YSBestaatNietLog$";
-        profile.Project.Mode = MigrationMode.Production;
-        profile.User.Deadline = DateTime.Now.AddDays(14);
-        // The build server is a Windows Server.
-        profile.Deployment.AllowServers = true;
-        var result = await builder.BuildAsync(profile, new BuildOptions(_folder, IncludeOfficeSource: true), new Progress<BuildProgress>(), TestContext.Current.CancellationToken);
+        var layout = await BuildAsync();
 
         // Wine has a small stand-in that does nothing.
         Assert.SkipUnless(File.Exists(PowerShell) && new FileInfo(PowerShell).Length > 200_000, "No Windows PowerShell on this computer");
-        var client = Path.Combine(new PackageLayout(result.Folder).Share, "client", "Start-YSMigration.ps1");
+        var client = Path.Combine(layout.Share, "client", "Start-YSMigration.ps1");
         var start = new ProcessStartInfo(PowerShell) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", client, "-DryRun" })
         {
@@ -54,6 +62,24 @@ public sealed class EndToEndTests : IDisposable
         }
 
         Assert.Contains("O365ProPlusRetail", output);
+    }
+
+    private async Task<PackageLayout> BuildAsync()
+    {
+        var tools = new LocalTools(_folder);
+        var builder = new PackageBuilder(new PayloadLibrary(Path.Combine(AppContext.BaseDirectory, "Payload")), tools, tools);
+        var profile = new MigrationProfile();
+        profile.Project.CustomerName = "Jansen & Zoön B.V.";
+        profile.Project.DomainFqdn = "ad.jansen-zoon.nl";
+        // This server answers at once that the share does not exist; an unknown server would take a while.
+        profile.Project.SharePath = $@"\\{Environment.MachineName}\YSBestaatNiet$";
+        profile.Project.LogPath = $@"\\{Environment.MachineName}\YSBestaatNietLog$";
+        profile.Project.Mode = MigrationMode.Production;
+        profile.User.Deadline = DateTime.Now.AddDays(14);
+        // The build server is a Windows Server.
+        profile.Deployment.AllowServers = true;
+        var result = await builder.BuildAsync(profile, new BuildOptions(_folder, IncludeOfficeSource: true), new Progress<BuildProgress>(), TestContext.Current.CancellationToken);
+        return new PackageLayout(result.Folder);
     }
 
     /// <summary>Small files in place of the downloads. The dry run starts none of them.</summary>

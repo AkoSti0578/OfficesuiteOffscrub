@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using YS.OfficeMigrator.Core.Reporting;
 
 namespace YS.OfficeMigrator.Core.Tests;
@@ -35,6 +37,29 @@ public sealed class ReportingTests : IDisposable
         Assert.Contains("PC-99", snapshot.Machines[2].FileWarning);
         Assert.Empty(snapshot.Machines[2].Before);
         Assert.Equal(MachinePhase.Install, snapshot.Machines[0].LastError!.Phase);
+    }
+
+    /// <summary>The client scripts wrote this file on a simulated machine; their tests check that it is still the same format.</summary>
+    [Fact]
+    public void Reads_everything_the_client_reports()
+    {
+        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Golden", "status.client.json"));
+        var strict = new JsonSerializerOptions(MachineStatus.JsonOptions) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+        Assert.NotNull(JsonSerializer.Deserialize<MachineStatus>(text, strict));
+
+        Write("PC-TEST01.json", text);
+        var machine = new StatusReader().Read(_folder).Machines.Single();
+        Assert.Null(machine.FileWarning);
+        Assert.Equal((MachineState.Critical, true), (machine.State, machine.RemovalStarted));
+        Assert.NotNull(machine.LastError!.Phase);
+        Assert.NotEmpty(machine.LastError.Message);
+        Assert.Equal(("Microsoft Office Professional Plus 2010", "MSI", "x86"), (machine.Before[0].Name, machine.Before[0].Technology, machine.Before[0].Architecture));
+        Assert.NotEmpty(machine.Before[0].Languages);
+        Assert.NotEmpty(machine.Os!.Name);
+        Assert.All(machine.Timeline, e => Assert.True(e.Utc.Year > 2020 && e.Message.Length > 0 && e.Phase is not null));
+        Assert.NotNull(machine.StartedUtc);
+        Assert.NotNull(machine.NextAttemptUtc);
+        Assert.Equal(MachinePhase.Stage, machine.Timeline.Single(e => e.Message.Contains("staat klaar", StringComparison.Ordinal)).Phase);
     }
 
     [Fact]
