@@ -2,7 +2,7 @@
 
 BeforeDiscovery {
     $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-    $files = @(Get-ChildItem (Join-Path $root 'src/YS.OfficeMigrator.Client'), (Join-Path $root 'tools') -Recurse -Include *.ps1, *.psm1 | ForEach-Object { @{ Name = $_.FullName.Substring($root.Length + 1); Path = $_.FullName } })
+    $files = @(Get-ChildItem (@('src/YS.OfficeMigrator.Client', 'src/YS.OfficeMigrator.App/Tools', 'installer', 'tools') | ForEach-Object { Join-Path $root $_ }) -Recurse -Include *.ps1, *.psm1 | ForEach-Object { @{ Name = $_.FullName.Substring($root.Length + 1); Path = $_.FullName } })
 }
 
 BeforeAll { . (Join-Path $PSScriptRoot 'TestMachine.ps1') }
@@ -21,7 +21,8 @@ Describe '<Name>' -ForEach $files {
         $errors | Should -BeNullOrEmpty
     }
 
-    It 'does nothing that security software distrusts' {
+    # The scripts in installer/ only run on the build agent.
+    It 'does nothing that security software distrusts' -Skip:($Name -like 'installer*') {
         $text = [IO.File]::ReadAllText($Path)
         $text | Should -Not -Match 'EncodedCommand|Invoke-Expression|\biex\b|FromBase64String|DownloadString'
     }

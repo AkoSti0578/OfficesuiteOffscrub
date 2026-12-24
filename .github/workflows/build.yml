@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Get-Module PSScriptAnalyzer -ListAvailable)) { Install-Module PSScriptAnalyzer -Force -Scope CurrentUser }
-          $found = foreach ($folder in 'src/YS.OfficeMigrator.Client', 'tools') { Invoke-ScriptAnalyzer -Path $folder -Recurse -Settings tests/PSScriptAnalyzerSettings.psd1 }
+          $found = foreach ($folder in 'src/YS.OfficeMigrator.Client', 'src/YS.OfficeMigrator.App/Tools', 'installer', 'tools') { Invoke-ScriptAnalyzer -Path $folder -Recurse -Settings tests/PSScriptAnalyzerSettings.psd1 }
           $found | ForEach-Object { "$($_.Severity) $($_.RuleName) $($_.ScriptName):$($_.Line) $($_.Message)" }
           if ($found) { throw "$(@($found).Count) findings" }
 
@@ -52,6 +52,9 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Signing is optional: without the secrets these steps are skipped.
+      SIGN: ${{ secrets.SIGNING_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -60,26 +63,83 @@ jobs:
           global-json-file: global.json
 
       - name: Determine version
-        id: version
         shell: pwsh
         run: |
           # Tag v1.2.3 becomes version 1.2.3. MSI versions only support three numeric parts.
           if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') { $version = $Matches[1] }
           elseif ($env:GITHUB_REF -like 'refs/tags/*') { throw "Tag '$env:GITHUB_REF_NAME' is not a valid version (expected: v1.2.3)." }
           else { $version = "0.1.$env:GITHUB_RUN_NUMBER" }
-          "version=$version" >> $env:GITHUB_OUTPUT
+          "VERSION=$version" >> $env:GITHUB_ENV
 
-      - name: Unit tests
-        run: dotnet test tests/YS.OfficeMigrator.Core.Tests -c Release --logger "trx;LogFileName=core.trx" --results-directory TestResults
+      - name: Unit tests of the generator
+        run: dotnet test tests/YS.OfficeMigrator.Core.Tests -c Release
+
+      - name: Unit tests of the app
+        run: dotnet test tests/YS.OfficeMigrator.App.Tests -c Release
 
       - name: Publish app
-        run: dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=${{ steps.version.outputs.version }} -o publish
+        run: dotnet publish src/YS.OfficeMigrator.App -c Release -r win-x64 --self-contained -p:VersionPrefix=${{ env.VERSION }} -o publish
+
+      - name: Sign app
+        if: env.SIGN == 'true'
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./installer/Sign-Files.ps1 -Path publish/YS.OfficeMigrator*.exe, publish/YS.OfficeMigrator*.dll -CertificateBase64 $env:CERTIFICATE -CertificatePassword $env:PASSWORD
 
       - name: Build MSI
-        run: dotnet build installer -c Release -p:VersionPrefix=${{ steps.version.outputs.version }} -p:PublishDir=${{ github.workspace }}\publish\ -o artifacts
+        run: dotnet build installer -c Release -p:VersionPrefix=${{ env.VERSION }} -p:PublishDir=${{ github.workspace }}\publish\ -o artifacts
+
+      - name: Sign MSI
+        if: env.SIGN == 'true'
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./installer/Sign-Files.ps1 -Path (Get-ChildItem artifacts -Recurse -Filter *.msi).FullName -CertificateBase64 $env:CERTIFICATE -CertificatePassword $env:PASSWORD
+
+      - name: Build an older MSI for the upgrade test
+        run: dotnet build installer -c Release -p:VersionPrefix=0.0.1 -p:PublishDir=${{ github.workspace }}\publish\ -o ${{ runner.temp }}\older
+
+      - name: Install, upgrade, start and remove
+        shell: pwsh
+        run: |
+          $msi = @(Get-ChildItem artifacts -Recurse -Filter *.msi)
+          if ($msi.Count -ne 1) { throw "Expected one MSI, found $($msi.Count)" }
+          ./installer/Test-Installer.ps1 -Msi $msi[0].FullName -OlderMsi (Get-ChildItem "$env:RUNNER_TEMP/older" -Recurse -Filter *.msi).FullName
+          "$((Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash)  $($msi[0].Name)" | Set-Content "$($msi[0].FullName).sha256"
 
       - uses: actions/upload-artifact@v5
         with:
           name: YS-Office-Migrator-msi
-          path: artifacts/**/*.msi
+          path: |
+            artifacts/**/*.msi
+            artifacts/**/*.sha256
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [scripts, build]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: YS-Office-Migrator-msi
+          path: msi
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $files = @(Get-ChildItem msi -Recurse -File)
+          $msi = $files | Where-Object Extension -eq '.msi'
+          $hash = (Get-FileHash $msi.FullName -Algorithm SHA256).Hash
+          if ((Get-Content "$($msi.FullName).sha256") -notlike "$hash*") { throw 'The MSI changed after the build.' }
+          $notes = "Installeren: dubbelklik op de MSI, of stil met ``msiexec /i $($msi.Name) /qn``.`n`nSHA256: ``$hash``"
+          gh release create $env:GITHUB_REF_NAME $files.FullName --title "YS Office Migrator $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes $notes --generate-notes
+          if ($LASTEXITCODE) { throw 'gh release create failed' }
